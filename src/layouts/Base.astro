@@ -1,0 +1,69 @@
+---
+import Nav from '../components/Nav.astro';
+
+interface Props {
+	title: string;
+	description?: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<meta name="generator" content={Astro.generator} />
+		{description && <meta name="description" content={description} />}
+		<title>{title}</title>
+	</head>
+	<body>
+		{/* A page can pass a full-width hero (which brings its own nav) instead of the default header. */}
+		{
+			Astro.slots.has('hero') ? (
+				<slot name="hero" />
+			) : (
+				<header>
+					<Nav />
+				</header>
+			)
+		}
+		<main>
+			<slot />
+		</main>
+	</body>
+</html>
+
+<style is:global>
+	:root {
+		color-scheme: light dark;
+		--bg: #fafaf9;
+		--fg: #1c1917;
+		--muted: #78716c;
+		--accent: #6d28d9;
+	}
+	@media (prefers-color-scheme: dark) {
+		:root {
+			--bg: #0c0a09;
+			--fg: #e7e5e4;
+			--muted: #a8a29e;
+			--accent: #a78bfa;
+		}
+	}
+	body {
+		margin: 0;
+		background: var(--bg);
+		color: var(--fg);
+		font: 1.0625rem/1.65 system-ui, sans-serif;
+	}
+	header,
+	main {
+		max-width: 44rem;
+		margin: 0 auto;
+		padding: 0 1rem;
+	}
+	a {
+		color: var(--accent);
+	}
+</style>
