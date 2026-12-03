@@ -1,0 +1,19 @@
+---
+title: Hello, world
+description: First post on the new site.
+date: 2026-11-27
+tags: [meta]
+---
+
+import ShaderCanvas from '../../components/shaders/ShaderCanvas.astro';
+import gradient from '../../components/shaders/gradient.frag?raw';
+
+This post is an MDX file in `src/content/posts/`. The frontmatter above is
+validated against the schema in `src/content.config.ts`, so a typo like
+`dtae:` fails the build instead of silently producing a broken page.
+
+And here's a live fragment shader, right in the text. Move your pointer over it:
+
+<ShaderCanvas frag={gradient} />
+
+The GLSL lives in its own `.frag` file and is imported as a string with `?raw`.

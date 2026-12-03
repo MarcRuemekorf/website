@@ -1,0 +1,726 @@
+---
+// The homepage: ask the orb a question, it thinks, the answer appears below it. Answers are written
+// here and picked by keyword; nothing is generated. Two WebGPU canvases: the fog fills the page,
+// the orb has its own small canvas so its bloom stays cheap.
+const suggestions = [
+	{ topic: 'work', label: 'Work', question: 'Show me your work' },
+	{ topic: 'cv', label: 'CV', question: 'What is your background?' },
+	{ topic: 'now', label: 'Now', question: 'What are you up to right now?' },
+	{ topic: 'contact', label: 'Contact', question: 'How do I reach you?' },
+];
+
+const projects = Array.from({ length: 4 }, () => ({
+	name: '[Project name]',
+	line: '[What it is and what you did, in one line]',
+	year: '[Year]',
+}));
+
+const roles = Array.from({ length: 4 }, () => ({
+	role: '[Role]',
+	line: '[Company], [what you were responsible for]',
+	years: '[Years]',
+}));
+
+const now = [
+	{ label: 'Building', value: '[Current project]' },
+	{ label: 'Listening to', value: '[Track] by [Artist]' },
+	{ label: 'Reading', value: '[Book]' },
+	{ label: 'Outside', value: '[Weather] in [Your city]' },
+];
+---
+
+<div class="pg home">
+	<canvas class="fog" aria-hidden="true"></canvas>
+
+	<button type="button" class="orbw" aria-label="Back to the start">
+		<canvas class="orb" aria-hidden="true"></canvas>
+	</button>
+
+	<h1 class="intro"><span>Marc</span> Software engineer, UI/UX designer</h1>
+
+	<div class="ask">
+		<form class="bar">
+			<label for="q" class="sr">Ask Marc something</label>
+			<input id="q" class="field" type="text" placeholder="Ask me anything" autocomplete="off" />
+			<button type="submit" class="send" aria-label="Ask">
+				<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+					<path d="M12 19V5"></path><path d="M6 11l6-6 6 6"></path>
+				</svg>
+			</button>
+		</form>
+		<div class="sugg">
+			{suggestions.map((s) => <button type="button" class="sg" data-topic={s.topic} data-question={s.question}>{s.label}</button>)}
+		</div>
+	</div>
+
+	<main class="stage" aria-live="polite">
+		<p class="asked"></p>
+		<p class="thinking" hidden>Thinking…</p>
+
+		<section data-answer="work" hidden>
+			<h2 class="row">A few things I have built.</h2>
+			<div>
+				{
+					projects.map((p, i) => (
+						<div class="row line" style={`animation-delay: ${0.1 + i * 0.05}s`}>
+							<span class="name">{p.name}</span>
+							<span class="muted">{p.line}</span>
+							<span class="muted num">{p.year}</span>
+						</div>
+					))
+				}
+			</div>
+		</section>
+
+		<section data-answer="cv" hidden>
+			<h2 class="row">Where I have been.</h2>
+			<div>
+				{
+					roles.map((r, i) => (
+						<div class="row line" style={`animation-delay: ${0.1 + i * 0.05}s`}>
+							<span class="name">{r.role}</span>
+							<span class="muted">{r.line}</span>
+							<span class="muted num">{r.years}</span>
+						</div>
+					))
+				}
+			</div>
+			<p class="row muted note">
+				Take it with you as <a href="#cv-pdf">a PDF</a>, or as <a href="#cv-md">plain markdown</a> if you are not a person.
+			</p>
+		</section>
+
+		<section data-answer="now" hidden>
+			<h2 class="row"><span class="num clock"></span> here. <span class="guess"></span>.</h2>
+			<div>
+				{
+					now.map((n, i) => (
+						<div class="row line pair" style={`animation-delay: ${0.1 + i * 0.05}s`}>
+							<span class="muted">{n.label}</span>
+							<span class="name">{n.value}</span>
+						</div>
+					))
+				}
+			</div>
+		</section>
+
+		<section data-answer="contact" hidden>
+			<h2 class="row wide"><a href="mailto:[YOUR EMAIL]">[YOUR EMAIL]</a></h2>
+			<p class="row muted note">Also on <a href="#github">GitHub</a> and <a href="#linkedin">LinkedIn</a>.</p>
+		</section>
+
+		<section data-answer="other" hidden>
+			<h2 class="row">I do not have an answer to that yet.</h2>
+			<p class="row muted note">Ask about my work, my CV, what I am doing now, or how to reach me.</p>
+		</section>
+	</main>
+</div>
+
+<style>
+	.pg {
+		--ease: cubic-bezier(0.7, 0, 0.2, 1);
+		--orb: 260px;
+		--oy: 40vh;
+		/* Where the orb lands once a question is asked: the centre of a 64px avatar at 28px in. */
+		--ans-x: 60px;
+		--ans-y: 60px;
+		--ans-scale: calc(64 / 260);
+		/* Space between the orb's edge and the intro line; its glow reaches well past the edge. */
+		--below: 54px;
+		--fg: #ededf0;
+		--muted: #8f8f98;
+		position: relative;
+		min-height: 100vh;
+		overflow: hidden;
+		color: var(--fg);
+		font-family: Inter, system-ui, sans-serif;
+	}
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+	a {
+		color: var(--fg);
+		text-decoration-thickness: 1.5px;
+		text-underline-offset: 0.18em;
+	}
+	a:hover {
+		color: #fff;
+	}
+
+	.fog {
+		position: fixed;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+	}
+
+	/* The orb keeps one size and is scaled with a transform, so its canvas never reallocates while
+	   it glides to the corner. It is centred with margins, not a translate: the fallback's `rotate`
+	   would turn a translate around the centre and swing the whole orb in a circle. */
+	.orbw {
+		position: absolute;
+		z-index: 3;
+		left: 50%;
+		top: var(--oy);
+		width: var(--orb);
+		height: var(--orb);
+		margin: calc(var(--orb) / -2) 0 0 calc(var(--orb) / -2);
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		cursor: pointer;
+		transition:
+			left 0.9s var(--ease),
+			top 0.9s var(--ease),
+			transform 0.9s var(--ease);
+		/* A still eclipse, shown until the shader is up and for good where WebGPU is missing. */
+		background: #000;
+		box-shadow:
+			inset 0 0 16px 4px rgba(255, 255, 255, 0.45),
+			0 0 14px 6px rgba(255, 255, 255, 0.6),
+			-6px -8px 34px 4px rgba(255, 255, 255, 0.3),
+			0 0 70px 10px rgba(255, 255, 255, 0.12);
+	}
+	.orbw.live {
+		background: none;
+		box-shadow: none;
+	}
+	.orbw:focus-visible {
+		outline: 3px solid #fff;
+		outline-offset: 4px;
+	}
+	/* The sphere fills the middle 60% of its canvas; the rest is room for the bloom. */
+	.orb {
+		position: absolute;
+		inset: -33.333%;
+		width: 166.667%;
+		height: 166.667%;
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 0.6s;
+	}
+	.live .orb {
+		opacity: 1;
+	}
+	.home .orbw {
+		animation: float 7s ease-in-out infinite;
+	}
+	/* Without the shader, the still eclipse breathes and turns at the shader's pace. Rotating the
+	   element carries its off-centre shadow (the bright side) around the rim. */
+	.orbw:not(.live) {
+		animation:
+			edge-pulse 7s ease-in-out infinite,
+			edge-drift 29s ease-in-out infinite;
+	}
+	.home .orbw:not(.live) {
+		animation:
+			float 7s ease-in-out infinite,
+			edge-pulse 7s ease-in-out infinite,
+			edge-drift 29s ease-in-out infinite;
+	}
+	.ans .orbw {
+		left: var(--ans-x);
+		top: var(--ans-y);
+		transform: scale(var(--ans-scale));
+	}
+
+	.intro {
+		position: absolute;
+		z-index: 2;
+		left: 20px;
+		right: 20px;
+		top: calc(var(--oy) + var(--orb) / 2 + var(--below));
+		margin: 0;
+		font-size: 15px;
+		font-weight: 400;
+		color: var(--muted);
+		text-align: center;
+		transition: opacity 0.35s;
+	}
+	.intro span {
+		font-weight: 700;
+		color: var(--fg);
+	}
+	.ans .intro {
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.ask {
+		position: absolute;
+		z-index: 3;
+		left: 50%;
+		top: calc(var(--oy) + var(--orb) / 2 + var(--below) + 42px);
+		width: min(400px, calc(100% - 40px));
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		transform: translateX(-50%);
+		transition:
+			left 0.9s var(--ease),
+			top 0.9s var(--ease),
+			transform 0.9s var(--ease);
+	}
+	.ans .ask {
+		left: 108px;
+		top: 30px;
+		width: min(400px, calc(100% - 128px));
+		transform: none;
+	}
+	.bar {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin: 0;
+		padding: 5px 5px 5px 20px;
+		border-radius: 999px;
+		background-color: rgba(255, 255, 255, 0.04);
+		box-shadow: inset 0 0 0 1px rgba(237, 237, 240, 0.14);
+		transition: box-shadow 0.2s;
+	}
+	.bar:focus-within {
+		box-shadow: 0 0 0 2px #fff;
+	}
+	.field {
+		flex: 1;
+		min-width: 0;
+		height: 40px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--fg);
+		font: inherit;
+		font-size: 15px;
+	}
+	.field:focus {
+		outline: none;
+	}
+	.field::placeholder {
+		color: var(--muted);
+		opacity: 1;
+	}
+	.send {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 40px;
+		height: 40px;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background-color: var(--fg);
+		color: #0a0a0b;
+		cursor: pointer;
+		transition: transform 0.15s;
+	}
+	.send:hover {
+		transform: scale(1.08);
+		background-color: #fff;
+	}
+	.send:active {
+		transform: scale(0.92);
+	}
+	.sugg {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0 4px;
+	}
+	.ans .sugg {
+		justify-content: flex-start;
+	}
+	.sg {
+		min-height: 44px;
+		padding: 0 10px;
+		border: 0;
+		background: none;
+		color: var(--muted);
+		font: inherit;
+		font-size: 14px;
+		font-weight: 500;
+		cursor: pointer;
+		transition: color 0.15s;
+	}
+	.sg:hover {
+		color: var(--fg);
+	}
+	.send:focus-visible,
+	.sg:focus-visible {
+		outline: 3px solid #fff;
+		outline-offset: 2px;
+		border-radius: 999px;
+	}
+
+	.stage {
+		position: relative;
+		z-index: 1;
+		box-sizing: border-box;
+		max-width: 1120px;
+		min-height: 100vh;
+		padding: 168px clamp(20px, 8vw, 112px) 96px;
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.3s;
+	}
+	.home .stage {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+	}
+	.ans .stage {
+		opacity: 1;
+		pointer-events: auto;
+		transition: opacity 0.5s 0.45s;
+	}
+	section {
+		display: flex;
+		flex-direction: column;
+		gap: 28px;
+	}
+	.asked {
+		display: table;
+		max-width: min(420px, 100%);
+		margin: 0 0 30px auto;
+		padding: 12px 16px;
+		border-radius: 16px;
+		background-color: rgba(255, 255, 255, 0.05);
+		box-shadow: inset 0 0 0 1px rgba(237, 237, 240, 0.12);
+		font-size: 16px;
+		line-height: 1.45;
+	}
+	.home .asked {
+		visibility: hidden;
+	}
+	.thinking {
+		margin: 0;
+		padding: 14px 0;
+		font-size: 20px;
+		color: transparent;
+		background-image: linear-gradient(90deg, #55555c 0%, #55555c 35%, #fff 50%, #55555c 65%, #55555c 100%);
+		background-size: 220% 100%;
+		background-clip: text;
+		animation: shimmer 1.6s linear infinite;
+	}
+	h2 {
+		max-width: 20ch;
+		margin: 0;
+		font-size: clamp(2rem, 4.2vw, 3.5rem);
+		font-weight: 400;
+		line-height: 1.06;
+		letter-spacing: -0.035em;
+		text-wrap: balance;
+	}
+	h2.wide {
+		max-width: none;
+	}
+	h2 a {
+		text-decoration-thickness: 2px;
+		text-underline-offset: 0.14em;
+	}
+	.line {
+		display: grid;
+		grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr) auto;
+		gap: 8px 24px;
+		align-items: baseline;
+		padding: 18px 0;
+		border-top: 1px solid rgba(237, 237, 240, 0.12);
+	}
+	.line.pair {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+	}
+	.name {
+		font-size: 17px;
+		font-weight: 600;
+	}
+	.muted {
+		font-size: 15px;
+		color: var(--muted);
+	}
+	.num {
+		font-variant-numeric: tabular-nums;
+	}
+	.note {
+		margin: 0;
+		animation-delay: 0.15s;
+	}
+	.row {
+		animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+	}
+
+	@keyframes float {
+		0%,
+		100% {
+			translate: 0 -2%;
+		}
+		50% {
+			translate: 0 1.5%;
+		}
+	}
+	@keyframes edge-pulse {
+		31% {
+			box-shadow:
+				inset 0 0 19px 5px rgba(255, 255, 255, 0.5),
+				0 0 17px 8px rgba(255, 255, 255, 0.62),
+				-6px -8px 37px 5px rgba(255, 255, 255, 0.31),
+				0 0 75px 12px rgba(255, 255, 255, 0.13);
+		}
+		74% {
+			box-shadow:
+				inset 0 0 18px 5px rgba(255, 255, 255, 0.48),
+				0 0 16px 7px rgba(255, 255, 255, 0.61),
+				-6px -8px 36px 5px rgba(255, 255, 255, 0.3),
+				0 0 72px 11px rgba(255, 255, 255, 0.12);
+		}
+	}
+	@keyframes edge-drift {
+		24% {
+			rotate: 48deg;
+		}
+		41% {
+			rotate: 70deg;
+		}
+		62% {
+			rotate: 175deg;
+		}
+		79% {
+			rotate: 215deg;
+		}
+		to {
+			rotate: 360deg;
+		}
+	}
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(14px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+	@keyframes shimmer {
+		from {
+			background-position: 120% 0;
+		}
+		to {
+			background-position: -120% 0;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.pg {
+			--orb: 200px;
+			--ans-x: 40px;
+			--ans-y: 44px;
+			--ans-scale: calc(48 / 200);
+		}
+		.line {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+		.line > span:nth-child(2) {
+			grid-column: 1 / -1;
+			grid-row: 2;
+		}
+		.ans .ask {
+			left: 76px;
+			top: 16px;
+			width: calc(100% - 92px);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		*::after {
+			animation: none !important;
+			transition: none !important;
+		}
+	}
+</style>
+
+<script>
+	import { animate, type AnimationPlaybackControls } from 'motion';
+	import type { ShaderInstance } from 'shaders/js';
+	import { fog } from './shaders/fog';
+	import { drift, orb, orbOptions, pulse, thinking, type Track } from './shaders/orb';
+
+	const page = document.querySelector<HTMLElement>('.pg')!;
+	const orbButton = page.querySelector<HTMLButtonElement>('.orbw')!;
+	const form = page.querySelector<HTMLFormElement>('.bar')!;
+	const input = form.querySelector<HTMLInputElement>('input')!;
+	const asked = page.querySelector<HTMLElement>('.asked')!;
+	const thinkingLabel = page.querySelector<HTMLElement>('.thinking')!;
+	const answers = page.querySelectorAll<HTMLElement>('[data-answer]');
+	const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	let orbShader: ShaderInstance | undefined;
+	let thinkingRun: AnimationPlaybackControls[] = [];
+	let answerTimer = 0;
+
+	// Shaders --------------------------------------------------------------------------------------
+
+	async function mountShaders() {
+		// No WebGPU (Firefox on Linux, for now): keep the CSS orb and the plain dark page.
+		if (!('gpu' in navigator)) {
+			console.info('[orb] No WebGPU in this browser: showing the still fallback.');
+			return;
+		}
+		// The engine is ~0.8 MB gzipped: fetch it after the page works, and only where it can run.
+		const { createShader } = await import('shaders/js');
+		const options = { disableTelemetry: true };
+		const [background, orbInstance] = await Promise.all([
+			createShader(page.querySelector('.fog')!, fog, options),
+			createShader(page.querySelector('.orb')!, orb, {
+				...options,
+				...orbOptions,
+				onReady: () => orbButton.classList.add('live'),
+				onError: (reason) => {
+					console.info(`[orb] Shader stopped (${reason}): showing the still fallback.`);
+					orbButton.classList.remove('live');
+				},
+			}),
+		]);
+		orbShader = orbInstance;
+		if (calm) {
+			background.pause();
+			orbInstance.pause();
+		} else {
+			playAmbient(orbInstance);
+		}
+	}
+
+	// Motion takes the editor's keyframes as they are: values, times as 0–1 offsets, and the
+	// bezier of the segment arriving at each key.
+	function play<T>(track: Track<T>, duration: number, apply: (value: T) => void, repeat = 0) {
+		return animate(track.keyframes[0].value as number, track.keyframes.map((k) => k.value as number), {
+			duration,
+			repeat,
+			times: track.keyframes.map((k) => k.time / duration),
+			ease: track.keyframes.slice(1).map((k) => k.cubicBezier ?? [0, 0, 0.58, 1]),
+			onUpdate: (value) => apply(value as T),
+		});
+	}
+
+	// The edge breathes and its bright side wanders for as long as the page is open. Thinking moves
+	// other layers, so all three can run together.
+	function playAmbient(shader: ShaderInstance) {
+		for (const { duration, tracks } of [pulse, drift]) {
+			for (const track of tracks) {
+				// A transform key ("transform.rotation") lives inside the layer's transform prop.
+				const [prop, key] = track.prop.split('.');
+				const apply = (value: number) => shader.update(track.codeId, { [prop]: key ? { [key]: value } : value });
+				play(track, duration, apply, Infinity);
+			}
+		}
+	}
+
+	function playThinking() {
+		stopThinking();
+		if (!orbShader || calm) return;
+		const shader = orbShader;
+		const { opacity, center } = thinking;
+		const at = { ...center.keyframes[0].value };
+		const axis = (key: 'x' | 'y') => ({
+			...center,
+			keyframes: center.keyframes.map((k) => ({ ...k, value: k.value[key] })),
+		});
+		const { duration } = thinking;
+		thinkingRun = [
+			play(opacity, duration, (value) => shader.update(opacity.codeId, { opacity: value })),
+			// Position is one prop, so both axes write the shared point.
+			play(axis('x'), duration, (x) => shader.update(center.codeId, { center: { ...at, x: (at.x = x) } })),
+			play(axis('y'), duration, (y) => shader.update(center.codeId, { center: { ...at, y: (at.y = y) } })),
+		];
+	}
+
+	function stopThinking() {
+		thinkingRun.forEach((run) => run.stop());
+		thinkingRun = [];
+		// Back to the designed rest state: the echo hidden behind the orb.
+		orbShader?.update(thinking.opacity.codeId, { opacity: 0, center: { x: 0.5, y: 0.5 } });
+	}
+
+	// Asking -----------------------------------------------------------------------------------------
+
+	function route(text: string) {
+		const s = text.toLowerCase();
+		if (/work|project|built|build|portfolio|made|case/.test(s)) return 'work';
+		if (/\bcv\b|resume|experience|career|job|worked|background/.test(s)) return 'cv';
+		if (/now|doing|today|listen|read|weather|up to|time/.test(s)) return 'now';
+		if (/contact|mail|reach|hire|talk|linkedin|github/.test(s)) return 'contact';
+		return 'other';
+	}
+
+	function clock() {
+		return new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit' });
+	}
+
+	function guess(hour: number) {
+		if (hour < 7) return 'I should be asleep';
+		if (hour < 9) return 'First coffee';
+		if (hour < 12) return 'Deep in code';
+		if (hour < 13) return 'Out for lunch';
+		if (hour < 17) return 'Designing and building';
+		if (hour < 19) return 'Wrapping up the day';
+		if (hour < 23) return 'Tinkering on a side project';
+		return 'I should be asleep';
+	}
+
+	function show(topic: string | null) {
+		if (topic === 'now') {
+			const time = clock();
+			page.querySelector('.clock')!.textContent = time;
+			page.querySelector('.guess')!.textContent = guess(parseInt(time, 10));
+		}
+		// Unhiding restarts each row's rise animation.
+		answers.forEach((answer) => (answer.hidden = answer.dataset.answer !== topic));
+	}
+
+	function setMode(mode: 'home' | 'ans') {
+		page.classList.toggle('home', mode === 'home');
+		page.classList.toggle('ans', mode === 'ans');
+	}
+
+	function ask(question: string, topic = route(question)) {
+		clearTimeout(answerTimer);
+		asked.textContent = question;
+		show(null);
+		thinkingLabel.hidden = false;
+		setMode('ans');
+		playThinking();
+		answerTimer = window.setTimeout(() => {
+			thinkingLabel.hidden = true;
+			show(topic);
+		}, thinking.duration * 1000);
+	}
+
+	function goHome() {
+		clearTimeout(answerTimer);
+		stopThinking();
+		thinkingLabel.hidden = true;
+		show(null);
+		asked.textContent = '';
+		setMode('home');
+	}
+
+	form.addEventListener('submit', (e) => {
+		e.preventDefault();
+		const question = input.value.trim();
+		if (!question) return;
+		input.value = '';
+		ask(question);
+	});
+	page.querySelectorAll<HTMLButtonElement>('.sg').forEach((button) => {
+		button.addEventListener('click', () => ask(button.dataset.question!, button.dataset.topic));
+	});
+	orbButton.addEventListener('click', goHome);
+
+	mountShaders();
+</script>
