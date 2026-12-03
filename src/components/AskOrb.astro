@@ -587,7 +587,7 @@ const now = [
 	import { animate, type AnimationPlaybackControls } from 'motion';
 	import type { ShaderInstance } from 'shaders/js';
 	import { fog } from './shaders/fog';
-	import { drift, flash, flicker, orb, orbOptions, pulse, thinking, type Track } from './shaders/orb';
+	import { drift, flash, flicker, orb, orbOptions, pulse, spin, thinking, type Track } from './shaders/orb';
 
 	const page = document.querySelector<HTMLElement>('.pg')!;
 	const orbButton = page.querySelector<HTMLButtonElement>('.orbw')!;
@@ -660,7 +660,24 @@ const now = [
 	// controls are kept so a surge, which drives the same edge, can hold it.
 	function playAmbient(shader: ShaderInstance) {
 		pulseRun = pulse.tracks.map((track) => play(track, pulse.duration, setter(shader, track), Infinity));
-		for (const track of drift.tracks) play(track, drift.duration, setter(shader, track), Infinity);
+		for (const track of drift.tracks) {
+			const rotate = setter(shader, track);
+			turn = (degrees) => rotate(drifted + degrees);
+			play(track, drift.duration, (angle) => rotate((drifted = angle) + spun), Infinity);
+		}
+	}
+
+	// The drift's own angle and the extra turn from clicks; the eclipse shows their sum.
+	let drifted = 0;
+	let spun = 0;
+	let turn = (_degrees: number) => {};
+	function playSpin() {
+		if (!orbShader || calm) return;
+		animate(spun, spun + spin.degrees, {
+			duration: spin.duration,
+			ease: spin.ease,
+			onUpdate: (degrees) => turn((spun = degrees)),
+		});
 	}
 
 	// Pulse starts from rest, which is where every surge ends, so restarting it is seamless.
@@ -819,6 +836,7 @@ const now = [
 	orbButton.addEventListener('click', () => {
 		goHome();
 		playSurge(flash);
+		playSpin();
 	});
 
 	mountShaders();

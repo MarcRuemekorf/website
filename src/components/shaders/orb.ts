@@ -198,3 +198,11 @@ export const drift = {
 		},
 	] satisfies Track<number>[],
 };
+
+// Clicking the orb also flicks the drift: the eclipse turns this much further, fast then easing
+// off, on top of its slow wander. The extra turn stays, so the drift simply carries on from there.
+export const spin = {
+	degrees: 90,
+	duration: 0.15,
+	ease: [0.15, 0.85, 0.35, 1] as [number, number, number, number],
+};
