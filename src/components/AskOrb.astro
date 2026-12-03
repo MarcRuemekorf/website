@@ -3,10 +3,18 @@
 // here and picked by keyword; nothing is generated. Two WebGPU canvases: the fog fills the page,
 // the orb has its own small canvas so its bloom stays cheap.
 const suggestions = [
+	{ topic: 'about', label: 'About', question: 'Tell me about yourself' },
 	{ topic: 'work', label: 'Work', question: 'Show me your work' },
 	{ topic: 'cv', label: 'CV', question: 'What is your background?' },
 	{ topic: 'now', label: 'Now', question: 'What are you up to right now?' },
 	{ topic: 'contact', label: 'Contact', question: 'How do I reach you?' },
+];
+
+const about = [
+	{ label: 'Based in', value: '[Your city]' },
+	{ label: 'Day to day', value: 'Software engineer, UI/UX designer' },
+	{ label: 'Cares about', value: '[What matters to you in your work]' },
+	{ label: 'Away from the screen', value: '[Your interests]' },
 ];
 
 const projects = Array.from({ length: 4 }, () => ({
@@ -56,6 +64,21 @@ const now = [
 	<main class="stage" aria-live="polite">
 		<p class="asked"></p>
 		<p class="thinking" hidden>Thinking…</p>
+
+		<section data-answer="about" hidden>
+			<h2 class="row">I design interfaces, then build them myself.</h2>
+			<p class="row lede">[Two or three sentences in your own words: who you are, how you work, and what you care about.]</p>
+			<div>
+				{
+					about.map((a, i) => (
+						<div class="row line pair" style={`animation-delay: ${0.18 + i * 0.08}s`}>
+							<span class="muted">{a.label}</span>
+							<span class="name">{a.value}</span>
+						</div>
+					))
+				}
+			</div>
+		</section>
 
 		<section data-answer="work" hidden>
 			<h2 class="row">A few things I have built.</h2>
@@ -111,7 +134,7 @@ const now = [
 
 		<section data-answer="other" hidden>
 			<h2 class="row">I do not have an answer to that yet.</h2>
-			<p class="row muted note">Ask about my work, my CV, what I am doing now, or how to reach me.</p>
+			<p class="row muted note">Ask about me, my work, my CV, what I am doing now, or how to reach me.</p>
 		</section>
 	</main>
 </div>
@@ -499,6 +522,13 @@ const now = [
 		margin: 0;
 		animation-delay: 0.15s;
 	}
+	.lede {
+		max-width: 60ch;
+		margin: 0;
+		font-size: 17px;
+		line-height: 1.55;
+		animation-delay: 0.1s;
+	}
 	.row {
 		animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 	}
@@ -832,6 +862,7 @@ const now = [
 
 	function route(text: string) {
 		const s = text.toLowerCase();
+		if (/about|who are|who is|yourself|\bbio\b|introduce/.test(s)) return 'about';
 		if (/work|project|built|build|portfolio|made|case/.test(s)) return 'work';
 		if (/\bcv\b|resume|experience|career|job|worked|background/.test(s)) return 'cv';
 		if (/now|doing|today|listen|read|weather|up to|time/.test(s)) return 'now';
