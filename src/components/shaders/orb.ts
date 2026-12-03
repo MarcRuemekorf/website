@@ -8,6 +8,8 @@ const EDGE = 'idmx7d0kar6at0pwrrv';
 const ECLIPSE = 'idmx7cj38hwfnjnat1p';
 const BLOOM = 'idmx7b2fnciozk2ds6v';
 const CORONA_FADE = 'idmx7cllby4q636xp1t';
+const AURA_BLUE = 'orb-aura-blue';
+const AURA_PINK = 'orb-aura-pink';
 
 export const orb: PresetConfig = {
 	components: [
@@ -46,6 +48,18 @@ export const orb: PresetConfig = {
 				wrap: 0.35,
 			},
 		},
+		// Two coloured glows wandering behind the moon (see `auras` below); they show only when one
+		// drifts out to the rim, where the bloom picks them up. Their centres are set by the page.
+		// Large and only this soft: at softness 1 (or lower opacity) the colour fades out before it
+		// clears the moon, and nothing shows at all.
+		...[
+			{ id: AURA_BLUE, color: '#3b9dff' },
+			{ id: AURA_PINK, color: '#ff5ac8' },
+		].map(({ id, color }) => ({
+			type: 'Circle' as const,
+			id,
+			props: { color, radius: 0.8, softness: 0.4, center: { x: 0.5, y: 0.5 }, maskSource: CORONA_FADE },
+		})),
 		{
 			// Under the ring and the bloom, so their light spills over its edge and no hard line remains.
 			type: 'Circle',
@@ -211,6 +225,16 @@ export const drift = {
 		},
 	] satisfies Track<number>[],
 };
+
+// The two coloured glows: each circles the orb at its own uneven pace, in opposite directions,
+// while its distance from the centre breathes between `near` (hidden behind the moon) and `far`
+// (just past the rim, at 0.3; a glow starts to show from about 0.16). Every motion is a sum of slow
+// sines with periods (s) that share no rhythm with each other or the pulse and drift, so a glow only
+// peeks out now and then and the pattern never visibly repeats.
+export const auras = [
+	{ codeId: AURA_BLUE, turn: 1, turnPeriods: [33, 10], near: 0.05, far: 0.36, reachPeriods: [13, 23] },
+	{ codeId: AURA_PINK, turn: -1, turnPeriods: [43, 17], near: 0.05, far: 0.36, reachPeriods: [19, 31] },
+];
 
 // Clicking the orb also flicks the drift: the eclipse turns this much further, fast then easing
 // off, on top of its slow wander. The extra turn stays, so the drift simply carries on from there.
