@@ -1,6 +1,6 @@
 // "Homepage fog", exported from the Shaders editor (saved shader 4753995).
-// Near-black page, faint wisps of white fog, film grain on top. Layer ids match the editor's,
-// so props tuned there can be copied back over one to one.
+// Near-black page, faint wisps of white fog, film grain on top. Layer ids match the editor's, so
+// props tuned there can be copied back over one to one. The glowing screen edge is CSS (AskOrb).
 import type { PresetConfig } from 'shaders/js';
 
 export const fog: PresetConfig = {
@@ -43,3 +43,4 @@ export const fog: PresetConfig = {
 		},
 	],
 };
+

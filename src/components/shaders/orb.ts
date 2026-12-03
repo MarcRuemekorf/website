@@ -4,9 +4,9 @@
 // the middle 60% of the canvas. Layer ids match the editor's.
 import type { PresetConfig } from 'shaders/js';
 
-const ECHO = 'idmx7b7zv6h9wsx7ukc';
 const EDGE = 'idmx7d0kar6at0pwrrv';
 const ECLIPSE = 'idmx7cj38hwfnjnat1p';
+const BLOOM = 'idmx7b2fnciozk2ds6v';
 const CORONA_FADE = 'idmx7cllby4q636xp1t';
 
 export const orb: PresetConfig = {
@@ -47,29 +47,6 @@ export const orb: PresetConfig = {
 			},
 		},
 		{
-			// A second, empty lens: invisible at rest; while thinking it slides out from behind the moon
-			// as a glassy crescent.
-			type: 'Glass',
-			id: ECHO, // Echo orb
-			props: {
-				aberration: 0.05,
-				edgeSoftness: 0.04,
-				fresnel: 0.4,
-				fresnelColor: '#dfe6ee',
-				fresnelSoftness: 0.15,
-				highlight: 1.2,
-				highlightSoftness: 0.3,
-				innerZoom: 1.1,
-				lightAngle: 225,
-				opacity: 0,
-				refraction: 1.2,
-				shape: { type: 'sphere3D', radius: 0.3 },
-				shapeSdfUrl: '',
-				shapeType: 'sphere3D',
-				thickness: 0.3,
-			},
-		},
-		{
 			// Under the ring and the bloom, so their light spills over its edge and no hard line remains.
 			type: 'Circle',
 			id: 'idmx7cmj0kleepl6njx', // Moon
@@ -85,7 +62,7 @@ export const orb: PresetConfig = {
 		{
 			// Strong but tight: AgX squeezes highlights, so the rim needs the push to burn white.
 			type: 'Glow',
-			id: 'idmx7b2fnciozk2ds6v', // Bloom
+			id: BLOOM, // Bloom
 			props: { intensity: 10, size: 5, threshold: 0.25 },
 		},
 	],
@@ -99,29 +76,48 @@ export interface Track<T> {
 	keyframes: { time: number; value: T; cubicBezier?: [number, number, number, number] }[];
 }
 
-// The editor's "Thinking" animation: one 1.6 s cycle that starts and ends at rest. Opacity peaks
-// at 0.95 on purpose: exactly 1 takes another render path and would rebuild the shader.
+// The editor's "Thinking" animation: a sped-up, deeper version of the pulse. The edge surges twice
+// and the bloom flares with it, starting and ending at rest. It drives the same edge as Pulse, so the
+// page holds the pulse while it plays.
+const SURGE = [0, 0, 0.58, 1] as [number, number, number, number];
+const SETTLE = [0.42, 0, 0.58, 1] as [number, number, number, number];
 export const thinking = {
 	duration: 1.6,
-	opacity: {
-		codeId: ECHO,
-		prop: 'opacity',
-		keyframes: [
-			{ time: 0, value: 0 },
-			{ time: 0.25, value: 0.95, cubicBezier: [0, 0, 0.58, 1] },
-			{ time: 1.3, value: 0.95, cubicBezier: [0, 0, 1, 1] },
-			{ time: 1.6, value: 0, cubicBezier: [0.42, 0, 1, 1] },
-		],
-	} satisfies Track<number>,
-	center: {
-		codeId: ECHO,
-		prop: 'center',
-		keyframes: [
-			{ time: 0, value: { x: 0.5, y: 0.5 } },
-			{ time: 0.8, value: { x: 0.41, y: 0.57 }, cubicBezier: [0.42, 0, 0.58, 1] },
-			{ time: 1.6, value: { x: 0.5, y: 0.5 }, cubicBezier: [0.42, 0, 0.58, 1] },
-		],
-	} satisfies Track<{ x: number; y: number }>,
+	tracks: [
+		{
+			codeId: EDGE,
+			prop: 'thickness',
+			keyframes: [
+				{ time: 0, value: 0.045 },
+				{ time: 0.35, value: 0.075, cubicBezier: SURGE },
+				{ time: 0.75, value: 0.05, cubicBezier: SETTLE },
+				{ time: 1.1, value: 0.068, cubicBezier: SURGE },
+				{ time: 1.6, value: 0.045, cubicBezier: SETTLE },
+			],
+		},
+		{
+			codeId: EDGE,
+			prop: 'softness',
+			keyframes: [
+				{ time: 0, value: 0.085 },
+				{ time: 0.35, value: 0.1, cubicBezier: SURGE },
+				{ time: 0.75, value: 0.088, cubicBezier: SETTLE },
+				{ time: 1.1, value: 0.098, cubicBezier: SURGE },
+				{ time: 1.6, value: 0.085, cubicBezier: SETTLE },
+			],
+		},
+		{
+			codeId: BLOOM,
+			prop: 'intensity',
+			keyframes: [
+				{ time: 0, value: 10 },
+				{ time: 0.35, value: 18, cubicBezier: SURGE },
+				{ time: 0.75, value: 11, cubicBezier: SETTLE },
+				{ time: 1.1, value: 16, cubicBezier: SURGE },
+				{ time: 1.6, value: 10, cubicBezier: SETTLE },
+			],
+		},
+	] satisfies Track<number>[],
 };
 
 // The editor's "Pulse" animation: two uneven breaths of the glowing edge, a deeper one and then a

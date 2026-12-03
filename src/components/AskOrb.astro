@@ -119,12 +119,13 @@ const now = [
 <style>
 	.pg {
 		--ease: cubic-bezier(0.7, 0, 0.2, 1);
-		--orb: 260px;
+		--orb: 130px;
 		--oy: 40vh;
-		/* Where the orb lands once a question is asked: the centre of a 64px avatar at 28px in. */
-		--ans-x: 60px;
-		--ans-y: 60px;
-		--ans-scale: calc(64 / 260);
+		/* Where the orb lands once a question is asked: the centre of a 44px avatar 28px in, level with
+		   the middle of the ask bar (30px down, 50px tall). */
+		--ans-x: 50px;
+		--ans-y: 55px;
+		--ans-scale: calc(44 / 130);
 		/* Space between the orb's edge and the intro line; its glow reaches well past the edge. */
 		--below: 54px;
 		--fg: #ededf0;
@@ -159,6 +160,30 @@ const now = [
 		height: 100%;
 		pointer-events: none;
 	}
+	/* The glowing screen edge. CSS rather than shader: an inset shadow hugs the real viewport on any
+	   screen shape, and works without WebGPU too. Breathes on an 11 s loop, prime against the orb's
+	   7 s pulse and 29 s drift so they never visibly sync. */
+	.pg::before {
+		content: '';
+		position: fixed;
+		inset: 0;
+		/* Above the fog canvas, below the orb, the text and the ask bar. */
+		z-index: 1;
+		pointer-events: none;
+		box-shadow: inset 0 0 70px 4px rgba(255, 255, 255, 0.5);
+		animation: screen-edge 11s ease-in-out infinite;
+	}
+	@keyframes screen-edge {
+		32% {
+			box-shadow: inset 0 0 95px 8px rgba(255, 255, 255, 0.65);
+		}
+		55% {
+			box-shadow: inset 0 0 64px 3px rgba(255, 255, 255, 0.45);
+		}
+		77% {
+			box-shadow: inset 0 0 84px 6px rgba(255, 255, 255, 0.57);
+		}
+	}
 
 	/* The orb keeps one size and is scaled with a transform, so its canvas never reallocates while
 	   it glides to the corner. It is centred with margins, not a translate: the fallback's `rotate`
@@ -182,10 +207,10 @@ const now = [
 		/* A still eclipse, shown until the shader is up and for good where WebGPU is missing. */
 		background: #000;
 		box-shadow:
-			inset 0 0 16px 4px rgba(255, 255, 255, 0.45),
-			0 0 14px 6px rgba(255, 255, 255, 0.6),
-			-6px -8px 34px 4px rgba(255, 255, 255, 0.3),
-			0 0 70px 10px rgba(255, 255, 255, 0.12);
+			inset 0 0 8px 2px rgba(255, 255, 255, 0.45),
+			0 0 7px 3px rgba(255, 255, 255, 0.6),
+			-3px -4px 17px 2px rgba(255, 255, 255, 0.3),
+			0 0 35px 5px rgba(255, 255, 255, 0.12);
 	}
 	.orbw.live {
 		background: none;
@@ -268,9 +293,9 @@ const now = [
 			transform 0.9s var(--ease);
 	}
 	.ans .ask {
-		left: 108px;
+		left: 88px;
 		top: 30px;
-		width: min(400px, calc(100% - 128px));
+		width: min(400px, calc(100% - 108px));
 		transform: none;
 	}
 	.bar {
@@ -385,6 +410,10 @@ const now = [
 		flex-direction: column;
 		gap: 28px;
 	}
+	/* `display: flex` above would otherwise beat the browser's own rule for `hidden`. */
+	section[hidden] {
+		display: none;
+	}
 	.asked {
 		display: table;
 		max-width: min(420px, 100%);
@@ -467,17 +496,17 @@ const now = [
 	@keyframes edge-pulse {
 		31% {
 			box-shadow:
-				inset 0 0 19px 5px rgba(255, 255, 255, 0.5),
-				0 0 17px 8px rgba(255, 255, 255, 0.62),
-				-6px -8px 37px 5px rgba(255, 255, 255, 0.31),
-				0 0 75px 12px rgba(255, 255, 255, 0.13);
+				inset 0 0 10px 2px rgba(255, 255, 255, 0.5),
+				0 0 8px 4px rgba(255, 255, 255, 0.62),
+				-3px -4px 18px 2px rgba(255, 255, 255, 0.31),
+				0 0 38px 6px rgba(255, 255, 255, 0.13);
 		}
 		74% {
 			box-shadow:
-				inset 0 0 18px 5px rgba(255, 255, 255, 0.48),
-				0 0 16px 7px rgba(255, 255, 255, 0.61),
-				-6px -8px 36px 5px rgba(255, 255, 255, 0.3),
-				0 0 72px 11px rgba(255, 255, 255, 0.12);
+				inset 0 0 9px 2px rgba(255, 255, 255, 0.48),
+				0 0 8px 4px rgba(255, 255, 255, 0.61),
+				-3px -4px 18px 2px rgba(255, 255, 255, 0.3),
+				0 0 36px 6px rgba(255, 255, 255, 0.12);
 		}
 	}
 	@keyframes edge-drift {
@@ -518,10 +547,10 @@ const now = [
 
 	@media (max-width: 640px) {
 		.pg {
-			--orb: 200px;
-			--ans-x: 40px;
-			--ans-y: 44px;
-			--ans-scale: calc(48 / 200);
+			--orb: 100px;
+			--ans-x: 32px;
+			--ans-y: 41px;
+			--ans-scale: calc(32 / 100);
 		}
 		.line {
 			grid-template-columns: minmax(0, 1fr) auto;
@@ -531,9 +560,9 @@ const now = [
 			grid-row: 2;
 		}
 		.ans .ask {
-			left: 76px;
+			left: 60px;
 			top: 16px;
-			width: calc(100% - 92px);
+			width: calc(100% - 76px);
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
@@ -561,6 +590,7 @@ const now = [
 	const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	let orbShader: ShaderInstance | undefined;
+	let pulseRun: AnimationPlaybackControls[] = [];
 	let thinkingRun: AnimationPlaybackControls[] = [];
 	let answerTimer = 0;
 
@@ -598,53 +628,62 @@ const now = [
 
 	// Motion takes the editor's keyframes as they are: values, times as 0–1 offsets, and the
 	// bezier of the segment arriving at each key.
-	function play<T>(track: Track<T>, duration: number, apply: (value: T) => void, repeat = 0) {
-		return animate(track.keyframes[0].value as number, track.keyframes.map((k) => k.value as number), {
+	function play(track: Track<number>, duration: number, apply: (value: number) => void, repeat = 0) {
+		return animate(track.keyframes[0].value, track.keyframes.map((k) => k.value), {
 			duration,
 			repeat,
 			times: track.keyframes.map((k) => k.time / duration),
 			ease: track.keyframes.slice(1).map((k) => k.cubicBezier ?? [0, 0, 0.58, 1]),
-			onUpdate: (value) => apply(value as T),
+			onUpdate: apply,
 		});
 	}
 
-	// The edge breathes and its bright side wanders for as long as the page is open. Thinking moves
-	// other layers, so all three can run together.
+	// Writes one track's value into its layer. A transform key ("transform.rotation") lives inside
+	// the layer's transform prop.
+	function setter(shader: ShaderInstance, track: Track<number>) {
+		const [prop, key] = track.prop.split('.');
+		return (value: number) => shader.update(track.codeId, { [prop]: key ? { [key]: value } : value });
+	}
+
+	// The edge breathes and its bright side wanders for as long as the page is open. The pulse's
+	// controls are kept so Thinking, which drives the same edge, can hold it.
 	function playAmbient(shader: ShaderInstance) {
-		for (const { duration, tracks } of [pulse, drift]) {
-			for (const track of tracks) {
-				// A transform key ("transform.rotation") lives inside the layer's transform prop.
-				const [prop, key] = track.prop.split('.');
-				const apply = (value: number) => shader.update(track.codeId, { [prop]: key ? { [key]: value } : value });
-				play(track, duration, apply, Infinity);
-			}
-		}
+		pulseRun = pulse.tracks.map((track) => play(track, pulse.duration, setter(shader, track), Infinity));
+		for (const track of drift.tracks) play(track, drift.duration, setter(shader, track), Infinity);
+	}
+
+	// Pulse starts from rest, which is where Thinking ends, so restarting it is seamless.
+	function restartPulse() {
+		pulseRun.forEach((run) => {
+			run.time = 0;
+			run.play();
+		});
 	}
 
 	function playThinking() {
 		stopThinking();
 		if (!orbShader || calm) return;
 		const shader = orbShader;
-		const { opacity, center } = thinking;
-		const at = { ...center.keyframes[0].value };
-		const axis = (key: 'x' | 'y') => ({
-			...center,
-			keyframes: center.keyframes.map((k) => ({ ...k, value: k.value[key] })),
+		pulseRun.forEach((run) => run.pause());
+		thinkingRun = thinking.tracks.map((track) => play(track, thinking.duration, setter(shader, track)));
+		const run = thinkingRun;
+		run[0].finished.then(() => {
+			// Only if this run finished on its own; a newer question or a reset already took over.
+			if (thinkingRun !== run) return;
+			thinkingRun = [];
+			restartPulse();
 		});
-		const { duration } = thinking;
-		thinkingRun = [
-			play(opacity, duration, (value) => shader.update(opacity.codeId, { opacity: value })),
-			// Position is one prop, so both axes write the shared point.
-			play(axis('x'), duration, (x) => shader.update(center.codeId, { center: { ...at, x: (at.x = x) } })),
-			play(axis('y'), duration, (y) => shader.update(center.codeId, { center: { ...at, y: (at.y = y) } })),
-		];
 	}
 
 	function stopThinking() {
+		if (!thinkingRun.length) return;
 		thinkingRun.forEach((run) => run.stop());
 		thinkingRun = [];
-		// Back to the designed rest state: the echo hidden behind the orb.
-		orbShader?.update(thinking.opacity.codeId, { opacity: 0, center: { x: 0.5, y: 0.5 } });
+		// Stopped early: put the edge and bloom back at rest, then breathe on.
+		if (orbShader) {
+			for (const track of thinking.tracks) setter(orbShader, track)(track.keyframes[0].value);
+		}
+		restartPulse();
 	}
 
 	// Asking -----------------------------------------------------------------------------------------
