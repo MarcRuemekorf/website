@@ -170,18 +170,18 @@ const now = [
 		/* Above the fog canvas, below the orb, the text and the ask bar. */
 		z-index: 1;
 		pointer-events: none;
-		box-shadow: inset 0 0 40px 2px rgba(255, 255, 255, 0.5);
+		box-shadow: inset 0 0 27px 1px rgba(255, 255, 255, 0.42);
 		animation: screen-edge 11s ease-in-out infinite;
 	}
 	@keyframes screen-edge {
 		32% {
-			box-shadow: inset 0 0 46px 3px rgba(255, 255, 255, 0.55);
+			box-shadow: inset 0 0 31px 2px rgba(255, 255, 255, 0.46);
 		}
 		55% {
-			box-shadow: inset 0 0 38px 2px rgba(255, 255, 255, 0.48);
+			box-shadow: inset 0 0 25px 1px rgba(255, 255, 255, 0.4);
 		}
 		77% {
-			box-shadow: inset 0 0 43px 2px rgba(255, 255, 255, 0.52);
+			box-shadow: inset 0 0 29px 1px rgba(255, 255, 255, 0.44);
 		}
 	}
 
@@ -693,7 +693,9 @@ const now = [
 	type Surge = { duration: number; tracks: Track<number>[] };
 	function playSurge(surge: Surge) {
 		stopSurge();
-		if (!orbShader || calm) return;
+		if (calm) return;
+		flashEdge(surge);
+		if (!orbShader) return;
 		const shader = orbShader;
 		pulseRun.forEach((run) => run.pause());
 		surgeRun = surge.tracks.map((track) => play(track, surge.duration, setter(shader, track)));
@@ -716,6 +718,27 @@ const now = [
 			for (const track of surgeTracks) setter(orbShader, track)(track.keyframes[0].value);
 		}
 		restartPulse();
+	}
+
+	// The screen edge flashes in step with the orb: its keyframes follow the surge's bloom track
+	// (same times and easing), brighter and reaching further in as the bloom rises. Played on top of
+	// the edge's own CSS breathing, which takes over again when it ends.
+	const edge = { blur: 27, spread: 1, alpha: 0.42 }; // the resting glow, as in .pg::before
+	function flashEdge(surge: Surge) {
+		const bloom = surge.tracks.find((track) => track.prop === 'intensity');
+		if (!bloom) return;
+		const rest = bloom.keyframes[0].value;
+		const keyframes = bloom.keyframes.map((key, i) => {
+			const k = Math.max(0, (key.value - rest) / 16); // 0 at rest, 1 at the click flash's peak
+			const next = bloom.keyframes[i + 1]?.cubicBezier;
+			return {
+				offset: key.time / surge.duration,
+				boxShadow: `inset 0 0 ${edge.blur + 18 * k}px ${edge.spread + 2 * k}px rgba(255, 255, 255, ${edge.alpha + 0.3 * k})`,
+				// WAAPI eases the segment leaving a key; the editor's bezier belongs to the one arriving.
+				easing: next ? `cubic-bezier(${next.join(', ')})` : 'linear',
+			};
+		});
+		page.animate(keyframes, { duration: surge.duration * 1000, pseudoElement: '::before' });
 	}
 
 	// Every 6 to 16 s the orb flickers by itself, unless it is busy or nobody is looking.
