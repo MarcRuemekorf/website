@@ -120,6 +120,33 @@ export const thinking = {
 	] satisfies Track<number>[],
 };
 
+// One quick surge of the edge and bloom out of rest and back, peaking at `peak` seconds. `size`
+// (how far the bloom spreads) is optional; without it the bloom only brightens.
+type Peak = { thickness: number; softness: number; intensity: number; size?: number };
+function surge(duration: number, peak: number, top: Peak) {
+	const rest: Required<Peak> = { thickness: 0.045, softness: 0.085, intensity: 10, size: 5 };
+	const props = (['thickness', 'softness', 'intensity', 'size'] as const).filter((prop) => top[prop] !== undefined);
+	return {
+		duration,
+		tracks: props.map((prop) => ({
+			codeId: prop === 'intensity' || prop === 'size' ? BLOOM : EDGE,
+			prop,
+			keyframes: [
+				{ time: 0, value: rest[prop] },
+				{ time: peak, value: top[prop]!, cubicBezier: SURGE },
+				{ time: duration, value: rest[prop], cubicBezier: SETTLE },
+			],
+		})) satisfies Track<number>[],
+	};
+}
+
+// Clicking the orb: a quick flash that is mostly bloom, spreading wider and brighter, while the
+// edge itself barely thickens.
+export const flash = surge(0.4, 0.1, { thickness: 0.052, softness: 0.09, intensity: 26, size: 14 });
+
+// Now and then on its own: a smaller, softer flicker, so the orb feels alive.
+export const flicker = surge(0.9, 0.3, { thickness: 0.055, softness: 0.092, intensity: 13 });
+
 // The editor's "Pulse" animation: two uneven breaths of the glowing edge, a deeper one and then a
 // shallower one, so it never ticks like a metronome. A ring can't take a driver, so the page loops it.
 export const pulse = {

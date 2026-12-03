@@ -170,18 +170,18 @@ const now = [
 		/* Above the fog canvas, below the orb, the text and the ask bar. */
 		z-index: 1;
 		pointer-events: none;
-		box-shadow: inset 0 0 70px 4px rgba(255, 255, 255, 0.5);
+		box-shadow: inset 0 0 40px 2px rgba(255, 255, 255, 0.5);
 		animation: screen-edge 11s ease-in-out infinite;
 	}
 	@keyframes screen-edge {
 		32% {
-			box-shadow: inset 0 0 95px 8px rgba(255, 255, 255, 0.65);
+			box-shadow: inset 0 0 46px 3px rgba(255, 255, 255, 0.55);
 		}
 		55% {
-			box-shadow: inset 0 0 64px 3px rgba(255, 255, 255, 0.45);
+			box-shadow: inset 0 0 38px 2px rgba(255, 255, 255, 0.48);
 		}
 		77% {
-			box-shadow: inset 0 0 84px 6px rgba(255, 255, 255, 0.57);
+			box-shadow: inset 0 0 43px 2px rgba(255, 255, 255, 0.52);
 		}
 	}
 
@@ -200,6 +200,8 @@ const now = [
 		border: 0;
 		border-radius: 50%;
 		cursor: pointer;
+		/* The idle float (--float) and the lean towards the pointer (--fx, --fy, set by the script). */
+		translate: var(--fx, 0px) calc(var(--fy, 0px) + var(--float));
 		transition:
 			left 0.9s var(--ease),
 			top 0.9s var(--ease),
@@ -484,13 +486,20 @@ const now = [
 		animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 	}
 
+	/* Registered so it can be animated: the float only moves this, and the translate above adds it
+	   to the pointer lean instead of the two overwriting each other. */
+	@property --float {
+		syntax: '<length>';
+		inherits: false;
+		initial-value: 0px;
+	}
 	@keyframes float {
 		0%,
 		100% {
-			translate: 0 -2%;
+			--float: -2.5px;
 		}
 		50% {
-			translate: 0 1.5%;
+			--float: 2px;
 		}
 	}
 	@keyframes edge-pulse {
@@ -578,7 +587,7 @@ const now = [
 	import { animate, type AnimationPlaybackControls } from 'motion';
 	import type { ShaderInstance } from 'shaders/js';
 	import { fog } from './shaders/fog';
-	import { drift, orb, orbOptions, pulse, thinking, type Track } from './shaders/orb';
+	import { drift, flash, flicker, orb, orbOptions, pulse, thinking, type Track } from './shaders/orb';
 
 	const page = document.querySelector<HTMLElement>('.pg')!;
 	const orbButton = page.querySelector<HTMLButtonElement>('.orbw')!;
@@ -591,7 +600,8 @@ const now = [
 
 	let orbShader: ShaderInstance | undefined;
 	let pulseRun: AnimationPlaybackControls[] = [];
-	let thinkingRun: AnimationPlaybackControls[] = [];
+	let surgeRun: AnimationPlaybackControls[] = [];
+	let surgeTracks: Track<number>[] = [];
 	let answerTimer = 0;
 
 	// Shaders --------------------------------------------------------------------------------------
@@ -623,6 +633,7 @@ const now = [
 			orbInstance.pause();
 		} else {
 			playAmbient(orbInstance);
+			scheduleFlicker();
 		}
 	}
 
@@ -646,13 +657,13 @@ const now = [
 	}
 
 	// The edge breathes and its bright side wanders for as long as the page is open. The pulse's
-	// controls are kept so Thinking, which drives the same edge, can hold it.
+	// controls are kept so a surge, which drives the same edge, can hold it.
 	function playAmbient(shader: ShaderInstance) {
 		pulseRun = pulse.tracks.map((track) => play(track, pulse.duration, setter(shader, track), Infinity));
 		for (const track of drift.tracks) play(track, drift.duration, setter(shader, track), Infinity);
 	}
 
-	// Pulse starts from rest, which is where Thinking ends, so restarting it is seamless.
+	// Pulse starts from rest, which is where every surge ends, so restarting it is seamless.
 	function restartPulse() {
 		pulseRun.forEach((run) => {
 			run.time = 0;
@@ -660,30 +671,76 @@ const now = [
 		});
 	}
 
-	function playThinking() {
-		stopThinking();
+	// A surge (Thinking, the click flash, a random flicker) drives the same edge and bloom as the
+	// pulse, so the pulse holds while one plays. All of them start and end at rest.
+	type Surge = { duration: number; tracks: Track<number>[] };
+	function playSurge(surge: Surge) {
+		stopSurge();
 		if (!orbShader || calm) return;
 		const shader = orbShader;
 		pulseRun.forEach((run) => run.pause());
-		thinkingRun = thinking.tracks.map((track) => play(track, thinking.duration, setter(shader, track)));
-		const run = thinkingRun;
+		surgeRun = surge.tracks.map((track) => play(track, surge.duration, setter(shader, track)));
+		surgeTracks = surge.tracks;
+		const run = surgeRun;
 		run[0].finished.then(() => {
-			// Only if this run finished on its own; a newer question or a reset already took over.
-			if (thinkingRun !== run) return;
-			thinkingRun = [];
+			// Only if this run finished on its own; a newer surge or a reset already took over.
+			if (surgeRun !== run) return;
+			surgeRun = [];
 			restartPulse();
 		});
 	}
 
-	function stopThinking() {
-		if (!thinkingRun.length) return;
-		thinkingRun.forEach((run) => run.stop());
-		thinkingRun = [];
+	function stopSurge() {
+		if (!surgeRun.length) return;
+		surgeRun.forEach((run) => run.stop());
+		surgeRun = [];
 		// Stopped early: put the edge and bloom back at rest, then breathe on.
 		if (orbShader) {
-			for (const track of thinking.tracks) setter(orbShader, track)(track.keyframes[0].value);
+			for (const track of surgeTracks) setter(orbShader, track)(track.keyframes[0].value);
 		}
 		restartPulse();
+	}
+
+	// Every 6 to 16 s the orb flickers by itself, unless it is busy or nobody is looking.
+	function scheduleFlicker() {
+		setTimeout(
+			() => {
+				if (!surgeRun.length && !document.hidden) playSurge(flicker);
+				scheduleFlicker();
+			},
+			6000 + Math.random() * 10000,
+		);
+	}
+
+	// Near the pointer the resting orb leans a few pixels towards it, easing there and back slowly.
+	function followPointer() {
+		const REACH = 280; // px from the orb's centre where the pull starts
+		const LEAN = 10; // px the orb moves at most
+		let target = { x: 0, y: 0 };
+		const at = { x: 0, y: 0 };
+		addEventListener('pointermove', (e) => {
+			const r = orbButton.getBoundingClientRect();
+			const dx = e.clientX - (r.left + r.width / 2 - at.x);
+			const dy = e.clientY - (r.top + r.height / 2 - at.y);
+			const d = Math.hypot(dx, dy);
+			const fade = 1 - Math.min(1, Math.max(0, (d - REACH * 0.6) / (REACH * 0.4)));
+			target = { x: (dx / REACH) * LEAN * fade, y: (dy / REACH) * LEAN * fade };
+		});
+		document.documentElement.addEventListener('pointerleave', () => (target = { x: 0, y: 0 }));
+		let last = performance.now();
+		const tick = (now: number) => {
+			const dt = Math.min((now - last) / 1000, 0.1);
+			last = now;
+			// Only on the home screen; once asked, the orb sits still in the corner.
+			const goal = page.classList.contains('home') ? target : { x: 0, y: 0 };
+			const ease = 1 - Math.exp(-dt * 2.5);
+			at.x += (goal.x - at.x) * ease;
+			at.y += (goal.y - at.y) * ease;
+			orbButton.style.setProperty('--fx', `${at.x.toFixed(2)}px`);
+			orbButton.style.setProperty('--fy', `${at.y.toFixed(2)}px`);
+			requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
 	}
 
 	// Asking -----------------------------------------------------------------------------------------
@@ -733,7 +790,7 @@ const now = [
 		show(null);
 		thinkingLabel.hidden = false;
 		setMode('ans');
-		playThinking();
+		playSurge(thinking);
 		answerTimer = window.setTimeout(() => {
 			thinkingLabel.hidden = true;
 			show(topic);
@@ -742,7 +799,7 @@ const now = [
 
 	function goHome() {
 		clearTimeout(answerTimer);
-		stopThinking();
+		stopSurge();
 		thinkingLabel.hidden = true;
 		show(null);
 		asked.textContent = '';
@@ -759,7 +816,11 @@ const now = [
 	page.querySelectorAll<HTMLButtonElement>('.sg').forEach((button) => {
 		button.addEventListener('click', () => ask(button.dataset.question!, button.dataset.topic));
 	});
-	orbButton.addEventListener('click', goHome);
+	orbButton.addEventListener('click', () => {
+		goHome();
+		playSurge(flash);
+	});
 
 	mountShaders();
+	if (!calm) followPointer();
 </script>
