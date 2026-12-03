@@ -48,6 +48,13 @@ const now = [
 
 	<h1 class="intro"><span>Marc</span> Software engineer, UI/UX designer</h1>
 
+	<!-- "Defend the orb", started by typing play. Its own canvas, above everything, never in the way. -->
+	<canvas class="game" aria-hidden="true"></canvas>
+	<div class="hud" hidden>
+		<p class="hud-score" aria-hidden="true"></p>
+		<p class="hud-msg" aria-live="polite"></p>
+	</div>
+
 	<div class="ask">
 		<form class="bar">
 			<label for="q" class="sr">Ask Marc something</label>
@@ -136,7 +143,17 @@ const now = [
 
 		<section data-answer="other" hidden>
 			<h2 class="row">I do not have an answer to that yet.</h2>
-			<p class="row muted note">Ask about me, my work, my CV, what I am doing now, or how to reach me.</p>
+			<p class="row muted note">Ask about me, my work, my CV, what I am doing now, or how to reach me. Or type play.</p>
+		</section>
+
+		<section data-answer="play-touch" hidden>
+			<h2 class="row">Defending the orb takes a mouse.</h2>
+			<p class="row muted note">Come back on a computer and type play.</p>
+		</section>
+
+		<section data-answer="play-calm" hidden>
+			<h2 class="row">Maybe another time.</h2>
+			<p class="row muted note">The game is nothing but motion, and your device asks for less of it.</p>
 		</section>
 	</main>
 </div>
@@ -357,6 +374,53 @@ const now = [
 		pointer-events: none;
 	}
 
+	/* The game: its canvas over everything, letting every click through to the page, which fires.
+	   While it runs the intro and the ask bar step aside and the ship takes the cursor's place. */
+	.game {
+		position: fixed;
+		inset: 0;
+		z-index: 4;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+	}
+	.playing {
+		cursor: none;
+		user-select: none;
+	}
+	.playing .intro,
+	.playing .ask {
+		opacity: 0;
+		pointer-events: none;
+	}
+	.playing .orbw {
+		pointer-events: none;
+	}
+	.hud p {
+		position: absolute;
+		z-index: 5;
+		left: 20px;
+		right: 20px;
+		margin: 0;
+		text-align: center;
+		pointer-events: none;
+	}
+	.hud-score {
+		top: 24px;
+		font-size: 15px;
+		color: var(--muted);
+		font-variant-numeric: tabular-nums;
+	}
+	.hud-msg {
+		top: calc(var(--oy) + var(--orb) / 2 + var(--below));
+		font-size: 15px;
+		color: var(--fg);
+		transition: opacity 0.4s;
+	}
+	.hud-msg:empty {
+		opacity: 0;
+	}
+
 	.ask {
 		position: absolute;
 		z-index: 3;
@@ -370,7 +434,8 @@ const now = [
 		transition:
 			left 0.9s var(--ease),
 			top 0.9s var(--ease),
-			transform 0.9s var(--ease);
+			transform 0.9s var(--ease),
+			opacity 0.35s;
 	}
 	.ans .ask {
 		left: 88px;
@@ -708,7 +773,8 @@ const now = [
 	import { animate, type AnimationPlaybackControls } from 'motion';
 	import type { ShaderInstance } from 'shaders/js';
 	import { fog } from './shaders/fog';
-	import { auras, drift, flash, flicker, orb, orbOptions, pulse, spin, thinking, typing, type Track } from './shaders/orb';
+	import { auras, dim, drift, flash, flicker, orb, orbOptions, pulse, spin, thinking, typing, type Track } from './shaders/orb';
+	import type { Asteroids } from './games/asteroids';
 
 	const page = document.querySelector<HTMLElement>('.pg')!;
 	const orbButton = page.querySelector<HTMLButtonElement>('.orbw')!;
@@ -890,7 +956,8 @@ const now = [
 	function scheduleFlicker() {
 		setTimeout(
 			() => {
-				if (!surgeRun.length && !document.hidden && energy < 0.05) playSurge(flicker);
+				const playing = page.classList.contains('playing');
+				if (!surgeRun.length && !document.hidden && energy < 0.05 && !playing) playSurge(flicker);
 				scheduleFlicker();
 			},
 			6000 + Math.random() * 10000,
@@ -944,8 +1011,8 @@ const now = [
 		const tick = (now: number) => {
 			const dt = Math.min((now - last) / 1000, 0.1);
 			last = now;
-			// Only on the home screen; once asked, the orb sits still in the corner.
-			const goal = page.classList.contains('home') ? target : { x: 0, y: 0 };
+			// Only on the home screen; once asked, or while it is the target in the game, it sits still.
+			const goal = page.classList.contains('home') && !page.classList.contains('playing') ? target : { x: 0, y: 0 };
 			const ease = 1 - Math.exp(-dt * 2.5);
 			at.x += (goal.x - at.x) * ease;
 			at.y += (goal.y - at.y) * ease;
@@ -960,6 +1027,7 @@ const now = [
 
 	function route(text: string) {
 		const s = text.toLowerCase();
+		if (/^\s*(let'?s\s+)?(play|game|asteroids)\b/.test(s)) return 'play';
 		if (/about|who are|who is|yourself|\bbio\b|introduce/.test(s)) return 'about';
 		if (/work|project|built|build|portfolio|made|case/.test(s)) return 'work';
 		if (/\bcv\b|resume|experience|career|job|worked|background/.test(s)) return 'cv';
@@ -999,6 +1067,12 @@ const now = [
 	}
 
 	function ask(question: string, topic = route(question)) {
+		// The game is for a mouse and for motion; anywhere else the orb explains instead.
+		if (topic === 'play') {
+			if (calm) topic = 'play-calm';
+			else if (!matchMedia('(pointer: fine)').matches) topic = 'play-touch';
+			else return startGame();
+		}
 		clearTimeout(answerTimer);
 		asked.textContent = question;
 		show(null);
@@ -1034,6 +1108,89 @@ const now = [
 		goHome();
 		playSurge(flash);
 		playSpin();
+	});
+
+	// Playing ----------------------------------------------------------------------------------------
+
+	const hud = page.querySelector<HTMLElement>('.hud')!;
+	const hudScore = hud.querySelector<HTMLElement>('.hud-score')!;
+	const hudMsg = hud.querySelector<HTMLElement>('.hud-msg')!;
+	let game: Asteroids | undefined;
+	let msgTimer = 0;
+	// Where the pointer last was, so the ship starts there instead of flying in from a corner.
+	let pointerAt = { x: innerWidth / 2, y: innerHeight * 0.75 };
+	addEventListener('pointermove', (e) => (pointerAt = { x: e.clientX, y: e.clientY }));
+
+	// A line under the orb, fading out after a while unless it should stay.
+	function say(text: string, hold = 1800) {
+		clearTimeout(msgTimer);
+		hudMsg.textContent = text;
+		if (hold) msgTimer = window.setTimeout(() => (hudMsg.textContent = ''), hold);
+	}
+
+	function showScore(score: number, lives: number) {
+		hudScore.textContent = `${score}   ${'●'.repeat(lives)}${'○'.repeat(Math.max(0, 3 - lives))}`;
+	}
+
+	// The personal best lives in this browser only; without storage there is simply none.
+	function readBest() {
+		try {
+			return Number(localStorage.getItem('orb-best')) || 0;
+		} catch {
+			return 0;
+		}
+	}
+	function saveBest(score: number) {
+		try {
+			localStorage.setItem('orb-best', String(score));
+		} catch {}
+	}
+
+	async function startGame() {
+		if (game) return;
+		goHome();
+		input.blur();
+		page.classList.add('playing');
+		hud.hidden = false;
+		showScore(0, 3);
+		say('Defend me.', 2200);
+		// Loaded only now: nobody who doesn't play pays for it.
+		const { Asteroids } = await import('./games/asteroids');
+		let lives = 3;
+		let score = 0;
+		game = new Asteroids(page.querySelector<HTMLCanvasElement>('.game')!, {
+			orb: () => {
+				const r = orbButton.getBoundingClientRect();
+				return { x: r.left + r.width / 2, y: r.top + r.height / 2, radius: r.width / 2 };
+			},
+			onScore: (s) => showScore((score = s), lives),
+			onHit: (left) => {
+				showScore(score, (lives = left));
+				if (left > 0) {
+					playSurge(flash);
+					playSpin();
+				}
+			},
+			onWave: (wave) => wave > 1 && say(`Wave ${wave}`),
+			onEnd: (final) => {
+				const best = readBest();
+				if (final > best) saveBest(final);
+				playSurge(dim);
+				say(final > best && best > 0 ? `New best: ${final}` : `Game over. ${final} points, best ${Math.max(best, final)}.`, 0);
+				// Hold the result a moment while the orb relights, then hand the page back.
+				window.setTimeout(() => {
+					page.classList.remove('playing');
+					hud.hidden = true;
+					say('', 0);
+					game = undefined;
+				}, 3400);
+			},
+		});
+		game.start(pointerAt);
+	}
+
+	addEventListener('keydown', (e) => {
+		if (e.key === 'Escape') game?.quit();
 	});
 
 	mountShaders();

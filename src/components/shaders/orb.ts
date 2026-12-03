@@ -158,6 +158,10 @@ function surge(duration: number, peak: number, top: Peak) {
 // edge itself barely thickens.
 export const flash = surge(0.4, 0.1, { thickness: 0.052, softness: 0.09, intensity: 26, size: 14 });
 
+// Game over: the orb goes nearly dark, the edge thinning and the bloom all but out, then slowly
+// relights.
+export const dim = surge(3.2, 0.7, { thickness: 0.03, softness: 0.07, intensity: 2.5 });
+
 // Now and then on its own: a smaller, softer flicker, so the orb feels alive.
 export const flicker = surge(0.9, 0.3, { thickness: 0.055, softness: 0.092, intensity: 13 });
 
