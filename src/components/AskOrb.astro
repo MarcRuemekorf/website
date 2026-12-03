@@ -6,7 +6,6 @@ const suggestions = [
 	{ topic: 'about', label: 'About', question: 'Tell me about yourself' },
 	{ topic: 'work', label: 'Work', question: 'Show me your work' },
 	{ topic: 'cv', label: 'CV', question: 'What is your background?' },
-	{ topic: 'now', label: 'Now', question: 'What are you up to right now?' },
 	{ topic: 'contact', label: 'Contact', question: 'How do I reach you?' },
 ];
 
@@ -39,13 +38,6 @@ const roles = [
 	{ company: 'Launchtin', role: 'Co-founder, graphic and UI/UX designer, front-end developer', years: '2015 to 2018' },
 	{ company: 'Freelance', role: 'Graphic and UI/UX designer, front-end developer', years: '2013 to 2022' },
 	{ company: 'Celebrate Media', role: 'Web designer', years: '2013' },
-];
-
-const now = [
-	{ label: 'Building', value: '[Current project]' },
-	{ label: 'Listening to', value: '[Track] by [Artist]' },
-	{ label: 'Reading', value: '[Book]' },
-	{ label: 'Outside', value: '[Weather] in Weesp' },
 ];
 ---
 
@@ -153,20 +145,6 @@ const now = [
 			</p>
 		</section>
 
-		<section data-answer="now" hidden>
-			<h2 class="row"><span class="num clock"></span> here. <span class="guess"></span>.</h2>
-			<div>
-				{
-					now.map((n, i) => (
-						<div class="row line pair" style={`animation-delay: ${0.1 + i * 0.05}s`}>
-							<span class="muted">{n.label}</span>
-							<span class="name">{n.value}</span>
-						</div>
-					))
-				}
-			</div>
-		</section>
-
 		<section data-answer="contact" hidden>
 			<h2 class="row wide"><a href="mailto:hallo@marcruemekorf.nl">hallo@marcruemekorf.nl</a></h2>
 			<p class="row muted note">
@@ -176,7 +154,7 @@ const now = [
 
 		<section data-answer="other" hidden>
 			<h2 class="row">I do not have an answer to that yet.</h2>
-			<p class="row muted note">Ask about me, my work, my CV, what I am doing now, or how to reach me. Or type play.</p>
+			<p class="row muted note">Ask about me, my work, my CV, or how to reach me. Or type play.</p>
 		</section>
 
 		<section data-answer="play-touch" hidden>
@@ -1087,32 +1065,11 @@ const now = [
 		if (/about|who are|who is|yourself|\bbio\b|introduce/.test(s)) return 'about';
 		if (/work|project|built|build|portfolio|made|case/.test(s)) return 'work';
 		if (/\bcv\b|resume|experience|career|job|worked|background/.test(s)) return 'cv';
-		if (/now|doing|today|listen|read|weather|up to|time/.test(s)) return 'now';
 		if (/contact|mail|reach|hire|talk|linkedin|github/.test(s)) return 'contact';
 		return 'other';
 	}
 
-	function clock() {
-		return new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit' });
-	}
-
-	function guess(hour: number) {
-		if (hour < 7) return 'I should be asleep';
-		if (hour < 9) return 'First coffee';
-		if (hour < 12) return 'Deep in code';
-		if (hour < 13) return 'Out for lunch';
-		if (hour < 17) return 'Designing and building';
-		if (hour < 19) return 'Wrapping up the day';
-		if (hour < 23) return 'Tinkering on a side project';
-		return 'I should be asleep';
-	}
-
 	function show(topic: string | null) {
-		if (topic === 'now') {
-			const time = clock();
-			page.querySelector('.clock')!.textContent = time;
-			page.querySelector('.guess')!.textContent = guess(parseInt(time, 10));
-		}
 		// Unhiding restarts each row's rise animation.
 		answers.forEach((answer) => (answer.hidden = answer.dataset.answer !== topic));
 	}
