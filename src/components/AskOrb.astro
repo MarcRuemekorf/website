@@ -343,14 +343,19 @@ const now = [
 		padding: 0;
 		border: 0;
 		border-radius: 50%;
-		background-color: var(--fg);
-		color: #0a0a0b;
+		background: none;
+		color: #fff;
 		cursor: pointer;
-		transition: transform 0.15s;
+		transition:
+			transform 0.15s,
+			color 0.2s;
+	}
+	/* Just a dim arrow while the field is empty; it lights up once there is something to send. */
+	.field:placeholder-shown ~ .send {
+		color: #6f6f76;
 	}
 	.send:hover {
 		transform: scale(1.08);
-		background-color: #fff;
 	}
 	.send:active {
 		transform: scale(0.92);
