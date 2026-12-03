@@ -147,6 +147,19 @@ export const flash = surge(0.4, 0.1, { thickness: 0.052, softness: 0.09, intensi
 // Now and then on its own: a smaller, softer flicker, so the orb feels alive.
 export const flicker = surge(0.9, 0.3, { thickness: 0.055, softness: 0.092, intensity: 13 });
 
+// Typing wakes the orb: each keystroke adds `kick` energy (up to 1), which fades by half every
+// `halfLife` seconds. The bloom jumps after it within `attack` seconds, from rest (intensity 10,
+// size 5) towards `peak` at full energy, so every key shows as its own blip and steady typing
+// glows a little past the click flash.
+export const typing = {
+	codeId: BLOOM,
+	kick: 0.4,
+	halfLife: 0.35,
+	attack: 0.04,
+	rest: { intensity: 10, size: 5 },
+	peak: { intensity: 30, size: 16 },
+};
+
 // The editor's "Pulse" animation: two uneven breaths of the glowing edge, a deeper one and then a
 // shallower one, so it never ticks like a metronome. A ring can't take a driver, so the page loops it.
 export const pulse = {

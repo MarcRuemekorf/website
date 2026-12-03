@@ -173,6 +173,18 @@ const now = [
 		box-shadow: inset 0 0 27px 1px rgba(255, 255, 255, 0.42);
 		animation: screen-edge 11s ease-in-out infinite;
 	}
+	/* Extra edge light while someone types, faded in by the typing energy (--wake, 0–1, set by the
+	   script). A layer of its own, so it adds to ::before's breathing and flashes instead of
+	   fighting them for the same box-shadow. */
+	.pg::after {
+		content: '';
+		position: fixed;
+		inset: 0;
+		z-index: 1;
+		pointer-events: none;
+		box-shadow: inset 0 0 45px 3px rgba(255, 255, 255, 0.3);
+		opacity: var(--wake, 0);
+	}
 	@keyframes screen-edge {
 		32% {
 			box-shadow: inset 0 0 31px 2px rgba(255, 255, 255, 0.46);
@@ -592,7 +604,7 @@ const now = [
 	import { animate, type AnimationPlaybackControls } from 'motion';
 	import type { ShaderInstance } from 'shaders/js';
 	import { fog } from './shaders/fog';
-	import { drift, flash, flicker, orb, orbOptions, pulse, spin, thinking, type Track } from './shaders/orb';
+	import { drift, flash, flicker, orb, orbOptions, pulse, spin, thinking, typing, type Track } from './shaders/orb';
 
 	const page = document.querySelector<HTMLElement>('.pg')!;
 	const orbButton = page.querySelector<HTMLButtonElement>('.orbw')!;
@@ -750,11 +762,39 @@ const now = [
 	function scheduleFlicker() {
 		setTimeout(
 			() => {
-				if (!surgeRun.length && !document.hidden) playSurge(flicker);
+				if (!surgeRun.length && !document.hidden && energy < 0.05) playSurge(flicker);
 				scheduleFlicker();
 			},
 			6000 + Math.random() * 10000,
 		);
+	}
+
+	// Typing builds up energy that fades on its own; the bloom and the screen edge follow it, so
+	// every key shows and both settle once someone stops. A surge owns the bloom while it plays, so
+	// typing leaves it alone then. The edge reacts without WebGPU too.
+	let energy = 0;
+	function wakeOnTyping() {
+		input.addEventListener('input', () => (energy = Math.min(1, energy + typing.kick)));
+		let shown = 0;
+		let last = performance.now();
+		const tick = (now: number) => {
+			const dt = Math.min((now - last) / 1000, 0.1);
+			last = now;
+			energy *= 0.5 ** (dt / typing.halfLife);
+			const before = shown;
+			shown += (energy - shown) * (1 - Math.exp(-dt / typing.attack));
+			if (shown < 0.001) shown = 0;
+			if (shown !== before) page.style.setProperty('--wake', shown.toFixed(3));
+			if (shown !== before && orbShader && !surgeRun.length) {
+				const { rest, peak } = typing;
+				orbShader.update(typing.codeId, {
+					intensity: rest.intensity + (peak.intensity - rest.intensity) * shown,
+					size: rest.size + (peak.size - rest.size) * shown,
+				});
+			}
+			requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
 	}
 
 	// Near the pointer the resting orb leans a few pixels towards it, easing there and back slowly.
@@ -868,5 +908,8 @@ const now = [
 	});
 
 	mountShaders();
-	if (!calm) followPointer();
+	if (!calm) {
+		followPointer();
+		wakeOnTyping();
+	}
 </script>
