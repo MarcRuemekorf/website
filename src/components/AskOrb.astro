@@ -3,48 +3,18 @@
 // here and picked by keyword; nothing is generated. Two WebGPU canvases: the fog fills the page,
 // the orb has its own small canvas so its bloom stays cheap.
 const suggestions = [
-	{ topic: 'about', label: 'About', question: 'Tell me about yourself' },
-	{ topic: 'work', label: 'Work', question: 'Show me your work' },
-	{ topic: 'cv', label: 'CV', question: 'What is your background?' },
-	{ topic: 'contact', label: 'Contact', question: 'How do I reach you?' },
+	{ topic: 'about', label: 'Over mij', question: 'Vertel eens wat over jezelf' },
+	{ topic: 'work', label: 'Werk', question: 'Laat je werk eens zien' },
+	{ topic: 'cv', label: 'CV', question: 'Wat is je achtergrond?' },
+	{ topic: 'contact', label: 'Contact', question: 'Hoe kan ik je bereiken?' },
 ];
 
-// Facts from the CV at cv.marcruemekorf.nl, in English. Brackets mark what it doesn't say yet.
-const about = [
-	{ label: 'Based in', value: 'Weesp' },
-	{ label: 'Day to day', value: 'Software developer and UI/UX designer at Enrise' },
-	{ label: 'Works with', value: 'Figma, Vue, Nuxt, React, Next, Tailwind, PHP' },
-	{ label: 'Speaks', value: 'Dutch, English' },
-	{ label: 'Away from the screen', value: '[Your interests]' },
-];
-
-// The CV's own tags, translated: Webdesign, Ontwikkeling, SEO, Grafisch design.
-const projects = [
-	{ name: 'Groenergras Hoveniers', line: 'Platform for gardening contractors, from first design through to maintenance.', tags: ['Web design', 'Development', 'SEO'] },
-	{ name: 'Dé OnderhoudsHovenier', line: 'A site for finding a local gardener, built on WordPress.', tags: ['Web design', 'Development', 'SEO'] },
-	{ name: 'Fitland', line: 'A new website and the Google Ads campaigns around it.', tags: ['Web design', 'Graphic design'] },
-	{ name: 'Smart City Plaza', line: 'A platform for Smart City solutions, from branding to build.', tags: ['Graphic design', 'Web design', 'Development'] },
-	{ name: 'City Resort Hotels', line: 'Hotel website on WordPress with a custom theme.', tags: ['Web design', 'Development'] },
-	{ name: 'PayIBAN', line: 'Website for iDEAL, iDIN and direct debit services.', tags: ['Web design', 'Development'] },
-	{ name: 'Bedankjevrijwilliger', line: 'A platform for thanking volunteers by video.', tags: ['Graphic design', 'Web design', 'Development'] },
-	{ name: 'Vrijwilligersprijzen.tv', line: 'Broadcast site for the 2021 volunteer awards.', tags: ['Web design', 'Development'] },
-	{ name: 'Vrijwilligersprijzen.nl', line: 'Presentation-based entries for the volunteer awards.', tags: ['Web design', 'Development'] },
-];
-
-const roles = [
-	{ company: 'Enrise', role: 'Software developer, UI/UX designer', years: '2022 to now' },
-	{ company: 'Digital Forge', role: 'Co-founder, UI/UX designer, front-end developer', years: '2020 to 2022' },
-	{ company: 'Doen IT', role: 'Co-founder, UI/UX designer, front-end developer', years: '2018 to 2020' },
-	{ company: 'Launchtin', role: 'Co-founder, graphic and UI/UX designer, front-end developer', years: '2015 to 2018' },
-	{ company: 'Freelance', role: 'Graphic and UI/UX designer, front-end developer', years: '2013 to 2022' },
-	{ company: 'Celebrate Media', role: 'Web designer', years: '2013' },
-];
 ---
 
 <div class="pg home">
 	<canvas class="fog" aria-hidden="true"></canvas>
 
-	<button type="button" class="orbw" aria-label="Back to the start">
+	<button type="button" class="orbw" aria-label="Terug naar het begin">
 		<span class="aura blue" aria-hidden="true"></span>
 		<span class="aura pink" aria-hidden="true"></span>
 		<canvas class="orb" aria-hidden="true"></canvas>
@@ -52,14 +22,7 @@ const roles = [
 
 	<h1 class="intro"><span>Marc</span> Software developer, UI/UX designer</h1>
 
-	<!-- "Defend the orb", started by typing play. Its own canvas, above everything, never in the way. -->
-	<canvas class="game" aria-hidden="true"></canvas>
-	<div class="hud" hidden>
-		<p class="hud-score" aria-hidden="true"></p>
-		<p class="hud-msg" aria-live="polite"></p>
-	</div>
-
-	<!-- "Defend the orb", started by typing play. Its own canvas, above everything, never in the way. -->
+	<!-- "Defend the orb", started by typing speel (or play). Its own canvas, above everything, never in the way. -->
 	<canvas class="game" aria-hidden="true"></canvas>
 	<div class="hud" hidden>
 		<p class="hud-score" aria-hidden="true"></p>
@@ -68,9 +31,9 @@ const roles = [
 
 	<div class="ask">
 		<form class="bar">
-			<label for="q" class="sr">Ask Marc something</label>
-			<input id="q" class="field" type="text" placeholder="Ask me anything" autocomplete="off" />
-			<button type="submit" class="send" aria-label="Ask">
+			<label for="q" class="sr">Vraag Marc iets</label>
+			<input id="q" class="field" type="text" placeholder="Vraag me alles" autocomplete="off" />
+			<button type="submit" class="send" aria-label="Verstuur">
 				<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 					<path d="M12 19V5"></path><path d="M6 11l6-6 6 6"></path>
 				</svg>
@@ -83,14 +46,14 @@ const roles = [
 
 	<main class="stage" aria-live="polite">
 		<p class="asked"></p>
-		<p class="thinking" hidden>Thinking…</p>
+		<p class="thinking" hidden>Even denken…</p>
 
 		<section data-answer="about" hidden>
-			<h2 class="row">I design interfaces, then build them myself.</h2>
+			<h2 class="row">Ik ontwerp interfaces en bouw ze daarna zelf.</h2>
 			<p class="row lede">
-				I trained as a media designer and started out as a web designer at an agency in Breda, which is where building things took over from
-				only drawing them. Since then I have freelanced and co-founded three small software companies, doing the design and the front end at
-				each. Today I work at Enrise as a software developer and UI/UX designer.
+				Ik heb een opleiding tot mediavormgever gedaan en begon als webdesigner bij een bureau in Breda. Daar ging ik dingen niet alleen
+				tekenen, maar ook bouwen. Daarna heb ik gefreelancet en drie kleine softwarebedrijven mee opgericht, waar ik steeds het ontwerp en de
+				front-end deed. Nu werk ik bij Enrise als software developer en UI/UX designer.
 			</p>
 			<div>
 				{
@@ -105,7 +68,7 @@ const roles = [
 		</section>
 
 		<section data-answer="work" hidden>
-			<h2 class="row">A few things I have built.</h2>
+			<h2 class="row">Een paar dingen die ik heb gebouwd.</h2>
 			<div>
 				{
 					projects.map((p, i) => (
@@ -124,7 +87,7 @@ const roles = [
 		</section>
 
 		<section data-answer="cv" hidden>
-			<h2 class="row">Where I have been.</h2>
+			<h2 class="row">Waar ik heb gewerkt.</h2>
 			<div>
 				{
 					roles.map((r, i) => (
@@ -137,34 +100,34 @@ const roles = [
 				}
 			</div>
 			<p class="row muted note">
-				Studied media design at Koning Willem I College in Den Bosch (2009 to 2013), then taught myself to turn designs into code through
-				FreeCodeCamp (2016 to 2017).
+				Mediavormgeving gestudeerd aan het Koning Willem I College in Den Bosch (2009 tot 2013). Daarna heb ik mezelf via FreeCodeCamp
+				geleerd om ontwerpen in code om te zetten (2016 tot 2017).
 			</p>
 			<p class="row muted note">
-				Take it with you as <a href="#cv-pdf">a PDF</a>, or as <a href="#cv-md">plain markdown</a> if you are not a person.
+				Neem het mee als <a href="#cv-pdf">pdf</a>, of als <a href="#cv-md">platte markdown</a> als je geen mens bent.
 			</p>
 		</section>
 
 		<section data-answer="contact" hidden>
 			<h2 class="row wide"><a href="mailto:hallo@marcruemekorf.nl">hallo@marcruemekorf.nl</a></h2>
 			<p class="row muted note">
-				Also on <a href="https://github.com/MarcRuemekorf">GitHub</a> and <a href="https://www.linkedin.com/in/marcruemekorf">LinkedIn</a>.
+				Ook te vinden op <a href="https://github.com/MarcRuemekorf">GitHub</a> en <a href="https://www.linkedin.com/in/marcruemekorf">LinkedIn</a>.
 			</p>
 		</section>
 
 		<section data-answer="other" hidden>
-			<h2 class="row">I do not have an answer to that yet.</h2>
-			<p class="row muted note">Ask about me, my work, my CV, or how to reach me. Or type play.</p>
+			<h2 class="row">Daar heb ik nog geen antwoord op.</h2>
+			<p class="row muted note">Vraag naar mij, mijn werk, mijn cv of hoe je me bereikt. Of typ speel.</p>
 		</section>
 
 		<section data-answer="play-touch" hidden>
-			<h2 class="row">Defending the orb takes a mouse.</h2>
-			<p class="row muted note">Come back on a computer and type play.</p>
+			<h2 class="row">Voor het verdedigen van de orb heb je een muis nodig.</h2>
+			<p class="row muted note">Kom terug op een computer en typ speel.</p>
 		</section>
 
 		<section data-answer="play-calm" hidden>
-			<h2 class="row">Maybe another time.</h2>
-			<p class="row muted note">The game is nothing but motion, and your device asks for less of it.</p>
+			<h2 class="row">Misschien een andere keer.</h2>
+			<p class="row muted note">Het spel is één en al beweging, en je apparaat vraagt om minder beweging.</p>
 		</section>
 	</main>
 </div>
@@ -1059,13 +1022,15 @@ const roles = [
 
 	// Asking -----------------------------------------------------------------------------------------
 
+	// Dutch first, English understood too. The CV comes before work, so "gewerkt", "werkervaring" or
+	// "worked" ask about the CV rather than the projects.
 	function route(text: string) {
 		const s = text.toLowerCase();
-		if (/^\s*(let'?s\s+)?(play|game|asteroids)\b/.test(s)) return 'play';
-		if (/about|who are|who is|yourself|\bbio\b|introduce/.test(s)) return 'about';
-		if (/work|project|built|build|portfolio|made|case/.test(s)) return 'work';
-		if (/\bcv\b|resume|experience|career|job|worked|background/.test(s)) return 'cv';
-		if (/contact|mail|reach|hire|talk|linkedin|github/.test(s)) return 'contact';
+		if (/^\s*(laten\s+we\s+|let'?s\s+)?(speel|spelen|spel|play|game|asteroids)\b/.test(s)) return 'play';
+		if (/over (jou|je|mij)|wie ben|jezelf|stel je voor|about|who are|who is|yourself|\bbio\b|introduce/.test(s)) return 'about';
+		if (/\bcv\b|ervaring|loopbaan|carri[eè]re|achtergrond|gewerkt|opleiding|\bbaan|resume|experience|career|job|worked|background/.test(s)) return 'cv';
+		if (/\bwerk|project|gebouwd|gemaakt|portfolio|work|built|build|made|case/.test(s)) return 'work';
+		if (/contact|mail|bereik|bellen|inhuren|praten|reach|hire|talk|linkedin|github/.test(s)) return 'contact';
 		return 'other';
 	}
 
@@ -1166,7 +1131,7 @@ const roles = [
 		page.classList.add('playing');
 		hud.hidden = false;
 		showScore(0, 3);
-		say('Defend me.', 2200);
+		say('Verdedig me.', 2200);
 		// Loaded only now: nobody who doesn't play pays for it.
 		const { Asteroids } = await import('./games/asteroids');
 		let lives = 3;
@@ -1184,12 +1149,12 @@ const roles = [
 					playSpin();
 				}
 			},
-			onWave: (wave) => wave > 1 && say(`Wave ${wave}`),
+			onWave: (wave) => wave > 1 && say(`Golf ${wave}`),
 			onEnd: (final) => {
 				const best = readBest();
 				if (final > best) saveBest(final);
 				playSurge(dim);
-				say(final > best && best > 0 ? `New best: ${final}` : `Game over. ${final} points, best ${Math.max(best, final)}.`, 0);
+				say(final > best && best > 0 ? `Nieuw record: ${final}` : `Game over. ${final} punten, record ${Math.max(best, final)}.`, 0);
 				// Hold the result a moment while the orb relights, then hand the page back.
 				window.setTimeout(() => {
 					page.classList.remove('playing');
