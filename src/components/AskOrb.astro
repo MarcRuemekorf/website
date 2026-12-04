@@ -15,7 +15,7 @@ const hints = [
 	'Vraag me wie ik ben',
 	'Vraag waar ik heb gewerkt',
 	'Vraag hoe je me bereikt',
-	'Typ ‘speel’ en verdedig de orb',
+	'Typ ‘asteroids’ en verdedig de orb',
 ];
 
 // Facts from the CV at cv.marcruemekorf.nl. Brackets mark what it doesn't say yet.
@@ -61,7 +61,8 @@ const roles = [
 
 	<h1 class="intro"><span>Marc</span> Software developer, UI/UX designer</h1>
 
-	<!-- "Defend the orb", started by typing speel (or play). Its own canvas, above everything, never in the way. -->
+	<!-- "Defend the orb", started by typing asteroids (speel or play work too). Its own canvas, above
+	     everything, never in the way. -->
 	<canvas class="game" aria-hidden="true"></canvas>
 	<div class="hud" hidden>
 		<p class="hud-score" aria-hidden="true"></p>
@@ -159,12 +160,12 @@ const roles = [
 
 		<section data-answer="other" hidden>
 			<h2 class="row">Daar heb ik nog geen antwoord op.</h2>
-			<p class="row muted note">Vraag naar mij, mijn werk, mijn cv of hoe je me bereikt. Of typ speel.</p>
+			<p class="row muted note">Vraag naar mij, mijn werk, mijn cv of hoe je me bereikt. Of typ asteroids.</p>
 		</section>
 
 		<section data-answer="play-touch" hidden>
 			<h2 class="row">Voor het verdedigen van de orb heb je een muis nodig.</h2>
-			<p class="row muted note">Kom terug op een computer en typ speel.</p>
+			<p class="row muted note">Kom terug op een computer en typ asteroids.</p>
 		</section>
 
 		<section data-answer="play-calm" hidden>
@@ -1117,6 +1118,7 @@ const roles = [
 
 	// Dutch first, English understood too. The CV comes before work, so "gewerkt", "werkervaring" or
 	// "worked" ask about the CV rather than the projects.
+	// The game is asteroids, after the original; speel, play and game start it too.
 	function route(text: string) {
 		const s = text.toLowerCase();
 		if (/^\s*(laten\s+we\s+|let'?s\s+)?(speel|spelen|spel|play|game|asteroids)\b/.test(s)) return 'play';
