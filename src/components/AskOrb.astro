@@ -491,7 +491,16 @@ const roles = [
 		font-weight: 400;
 		color: var(--muted);
 		text-align: center;
-		transition: opacity 0.35s;
+		transition:
+			opacity 0.35s,
+			translate 0.35s;
+	}
+	/* Back home it rises in as the orb settles: late in the orb's 0.9s flight, which brakes hard at
+	   the end, and eased like the answers' rows. Leaving, it goes at once. */
+	.home .intro {
+		transition:
+			opacity 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.55s,
+			translate 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.55s;
 	}
 	.intro span {
 		font-weight: 700;
@@ -499,6 +508,7 @@ const roles = [
 	}
 	.ans .intro {
 		opacity: 0;
+		translate: 0 10px;
 		pointer-events: none;
 	}
 
