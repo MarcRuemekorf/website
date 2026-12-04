@@ -214,12 +214,19 @@ const roles = [
 		color: #fff;
 	}
 
+	/* Fades in slowly once the shader is up, so the change from the plain page creeps in behind the
+	   orb waking up instead of flashing past it. */
 	.background {
 		position: fixed;
 		inset: 0;
 		width: 100%;
 		height: 100%;
 		pointer-events: none;
+		opacity: 0;
+		transition: opacity 3s ease-in;
+	}
+	.background.live {
+		opacity: 1;
 	}
 	/* The glowing screen edge. CSS rather than shader: an inset shadow hugs the real viewport on any
 	   screen shape, and works without WebGPU too. Breathes on an 11 s loop, prime against the orb's
@@ -379,18 +386,25 @@ const roles = [
 	.live .orb {
 		opacity: 1;
 	}
+	/* Every animation list on the orb starts with `wake`: it lights up as the page opens, whichever
+	   orb is showing (see @keyframes wake). Listed in each, so the lists switching over (shader up,
+	   question asked) never restart it. */
 	.home .orbw {
-		animation: float 7s ease-in-out infinite;
+		animation:
+			wake 1.6s ease-out 0.2s backwards,
+			float 7s ease-in-out infinite;
 	}
 	/* Without the shader, the still eclipse breathes and turns at the shader's pace. Rotating the
 	   element carries its off-centre shadow (the bright side) around the rim. */
 	.orbw:not(.live) {
 		animation:
+			wake 1.6s ease-out 0.2s backwards,
 			edge-pulse 7s ease-in-out infinite,
 			edge-drift 29s ease-in-out infinite;
 	}
 	.home .orbw:not(.live) {
 		animation:
+			wake 1.6s ease-out 0.2s backwards,
 			float 7s ease-in-out infinite,
 			edge-pulse 7s ease-in-out infinite,
 			edge-drift 29s ease-in-out infinite;
@@ -870,6 +884,26 @@ const roles = [
 			opacity: 1;
 		}
 	}
+	/* The orb waking up: dark, a first soft light, a small dip, then a touch past its rest before it
+	   settles, like a lamp coming on. Filtering the whole button dims the still eclipse and the
+	   shader alike; held only before it starts, so no filter stays once it is done. */
+	@keyframes wake {
+		from {
+			filter: brightness(0);
+		}
+		35% {
+			filter: brightness(0.55);
+		}
+		48% {
+			filter: brightness(0.35);
+		}
+		78% {
+			filter: brightness(1.12);
+		}
+		to {
+			filter: brightness(1);
+		}
+	}
 	@keyframes edge-pulse {
 		31% {
 			box-shadow:
@@ -987,7 +1021,7 @@ const roles = [
 	import { animate, type AnimationPlaybackControls } from 'motion';
 	import type { ShaderInstance } from 'shaders/js';
 	import { background } from './shaders/background';
-	import { auras, dim, drift, flash, flicker, orb, orbOptions, pulse, spin, thinking, typing, type Track } from './shaders/orb';
+	import { auras, dim, drift, flash, flicker, greet, mood, orb, orbOptions, pulse, spin, thinking, typing, type Track } from './shaders/orb';
 	import type { Asteroids } from './games/asteroids';
 
 	const page = document.querySelector<HTMLElement>('.pg')!;
@@ -1001,6 +1035,7 @@ const roles = [
 
 	let orbShader: ShaderInstance | undefined;
 	let pulseRun: AnimationPlaybackControls[] = [];
+	let edgeScale = 1; // the pulse's edge thickness is scaled by this; below 1 while dozing
 	let surgeRun: AnimationPlaybackControls[] = [];
 	let surgeTracks: Track<number>[] = [];
 	let answerTimer = 0;
@@ -1015,9 +1050,10 @@ const roles = [
 		}
 		// The engine is ~0.8 MB gzipped: fetch it after the page works, and only where it can run.
 		const { createShader } = await import('shaders/js');
+		const backgroundCanvas = page.querySelector<HTMLCanvasElement>('.background')!;
 		const options = { disableTelemetry: true };
 		const [backgroundInstance, orbInstance] = await Promise.all([
-			createShader(page.querySelector('.background')!, background, options),
+			createShader(backgroundCanvas, background, { ...options, onReady: () => backgroundCanvas.classList.add('live') }),
 			createShader(page.querySelector('.orb')!, orb, {
 				...options,
 				...orbOptions,
@@ -1060,7 +1096,10 @@ const roles = [
 	// The edge breathes and its bright side wanders for as long as the page is open. The pulse's
 	// controls are kept so a surge, which drives the same edge, can hold it.
 	function playAmbient(shader: ShaderInstance) {
-		pulseRun = pulse.tracks.map((track) => play(track, pulse.duration, setter(shader, track), Infinity));
+		pulseRun = pulse.tracks.map((track) => {
+			const set = setter(shader, track);
+			return play(track, pulse.duration, track.prop === 'thickness' ? (value) => set(value * edgeScale) : set, Infinity);
+		});
 		for (const track of drift.tracks) {
 			const rotate = setter(shader, track);
 			turn = (degrees) => rotate(drifted + degrees);
@@ -1166,16 +1205,65 @@ const roles = [
 		page.animate(keyframes, { duration: surge.duration * 1000, pseudoElement: '::before' });
 	}
 
-	// Every 6 to 16 s the orb flickers by itself, unless it is busy or nobody is looking.
+	// Every 6 to 16 s the orb flickers by itself, unless it is busy, dozing or nobody is looking.
 	function scheduleFlicker() {
 		setTimeout(
 			() => {
-				const playing = page.classList.contains('playing');
-				if (!surgeRun.length && !document.hidden && energy < 0.05 && !playing) playSurge(flicker);
+				const busy = page.classList.contains('playing') || page.classList.contains('dozing');
+				if (!surgeRun.length && !document.hidden && energy < 0.05 && !busy) playSurge(flicker);
 				scheduleFlicker();
 			},
 			6000 + Math.random() * 10000,
 		);
+	}
+
+	// Moods (see `mood`): how fast the orb breathes follows how much is going on, it dozes off when
+	// nothing happens for a while and greets you when you come back. A slow check is enough: a
+	// running pulse takes a new speed without a jump.
+	let activity = 0;
+	let activeAt = performance.now();
+	function moods() {
+		let dozing = false;
+		let thinning: AnimationPlaybackControls | undefined;
+		// Dozing thins the edge slowly; waking brings it back quickly.
+		const thin = (to: number, duration: number) => {
+			thinning?.stop();
+			thinning = animate(edgeScale, to, { duration, onUpdate: (scale) => (edgeScale = scale) });
+		};
+		const poke = (kick: number) => {
+			activity = Math.min(1, activity + kick);
+			activeAt = performance.now();
+			if (!dozing) return;
+			dozing = false;
+			page.classList.remove('dozing');
+			thin(1, 0.6);
+			if (!surgeRun.length) playSurge(flicker);
+		};
+		const { kicks } = mood;
+		addEventListener('pointermove', () => poke(kicks.pointer));
+		addEventListener('pointerdown', () => poke(kicks.click));
+		addEventListener('keydown', () => poke(kicks.key));
+		let hiddenAt = 0;
+		document.addEventListener('visibilitychange', () => {
+			if (document.hidden) hiddenAt = performance.now();
+			else if (performance.now() - hiddenAt > mood.away * 1000) {
+				poke(0);
+				playSurge(greet);
+			}
+		});
+		let last = performance.now();
+		setInterval(() => {
+			const now = performance.now();
+			activity *= 0.5 ** ((now - last) / 1000 / mood.halfLife);
+			last = now;
+			if (!dozing && !document.hidden && !game && now - activeAt > mood.dozeAfter * 1000) {
+				dozing = true;
+				page.classList.add('dozing');
+				thin(mood.thin, 4);
+			}
+			const speed = dozing ? mood.slow : 1 + (mood.fast - 1) * activity;
+			pulseRun.forEach((run) => (run.speed = speed));
+		}, 250);
 	}
 
 	// Typing builds up energy that fades on its own; the bloom and the screen edge follow it, so
@@ -1304,6 +1392,7 @@ const roles = [
 			else return startGame();
 		}
 		clearTimeout(answerTimer);
+		activity = Math.min(1, activity + mood.kicks.ask);
 		asked.textContent = question;
 		show(null);
 		thinkingLabel.hidden = false;
@@ -1434,6 +1523,7 @@ const roles = [
 	if (!calm) {
 		followPointer();
 		wakeOnTyping();
+		moods();
 		rotateHints();
 	}
 </script>

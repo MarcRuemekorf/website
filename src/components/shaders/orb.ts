@@ -165,6 +165,39 @@ export const dim = surge(3.2, 0.7, { thickness: 0.03, softness: 0.07, intensity:
 // Now and then on its own: a smaller, softer flicker, so the orb feels alive.
 export const flicker = surge(0.9, 0.3, { thickness: 0.055, softness: 0.092, intensity: 13 });
 
+// Coming back to the page after a while: two soft blips of the bloom, like a double blink.
+export const greet = {
+	duration: 1,
+	tracks: [
+		{
+			codeId: BLOOM,
+			prop: 'intensity',
+			keyframes: [
+				{ time: 0, value: 10 },
+				{ time: 0.15, value: 14, cubicBezier: SURGE },
+				{ time: 0.35, value: 10.5, cubicBezier: SETTLE },
+				{ time: 0.5, value: 15, cubicBezier: SURGE },
+				{ time: 1, value: 10, cubicBezier: SETTLE },
+			],
+		},
+	] satisfies Track<number>[],
+};
+
+// Moods. Every sign of life (the pointer moving a little, a key more, a click or a question the
+// most) raises a slow `activity` (0–1) that fades by half every `halfLife` s, and the pulse
+// breathes faster with it, up to `fast` times its pace. After `dozeAfter` s with nothing at all the
+// orb dozes: it breathes at `slow` and its edge thins to `thin` times its thickness, until the next
+// sign of life startles it awake. Back on the page after `away` s, it greets.
+export const mood = {
+	halfLife: 6,
+	fast: 1.6,
+	slow: 0.65,
+	thin: 0.85,
+	dozeAfter: 30,
+	away: 20,
+	kicks: { pointer: 0.005, key: 0.12, click: 0.3, ask: 0.5 },
+};
+
 // Typing wakes the orb: each keystroke adds `kick` energy (up to 1), which fades by half every
 // `halfLife` seconds. The bloom jumps after it within `attack` seconds, from rest (intensity 10,
 // size 5) towards `peak` at full energy, so every key shows as its own blip and steady typing
