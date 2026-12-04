@@ -9,6 +9,45 @@ const suggestions = [
 	{ topic: 'contact', label: 'Contact', question: 'Hoe kan ik je bereiken?' },
 ];
 
+// Shown in turn in the empty ask bar: one per suggestion, then the game, so it is found.
+const hints = [
+	'Stel me een vraag over mijn werk',
+	'Vraag me wie ik ben',
+	'Vraag waar ik heb gewerkt',
+	'Vraag hoe je me bereikt',
+	'Typ ‘speel’ en verdedig de orb',
+];
+
+// Facts from the CV at cv.marcruemekorf.nl. Brackets mark what it doesn't say yet.
+const about = [
+	{ label: 'Woont in', value: 'Weesp' },
+	{ label: 'Dagelijks', value: 'Software developer en UI/UX designer bij Enrise' },
+	{ label: 'Werkt met', value: 'Figma, Vue, Nuxt, React, Next, Tailwind, PHP' },
+	{ label: 'Spreekt', value: 'Nederlands, Engels' },
+	{ label: 'Naast het scherm', value: '[Jouw interesses]' },
+];
+
+// Tagged with the CV's own tags.
+const projects = [
+	{ name: 'Groenergras Hoveniers', line: 'Platform voor hoveniersbedrijven, van het eerste ontwerp tot onderhoud.', tags: ['Webdesign', 'Ontwikkeling', 'SEO'] },
+	{ name: 'Dé OnderhoudsHovenier', line: 'Een site om een hovenier in de buurt te vinden, gebouwd op WordPress.', tags: ['Webdesign', 'Ontwikkeling', 'SEO'] },
+	{ name: 'Fitland', line: 'Een nieuwe website en de Google Ads-campagnes eromheen.', tags: ['Webdesign', 'Grafisch design'] },
+	{ name: 'Smart City Plaza', line: 'Een platform voor Smart City-oplossingen, van branding tot bouw.', tags: ['Grafisch design', 'Webdesign', 'Ontwikkeling'] },
+	{ name: 'City Resort Hotels', line: 'Hotelwebsite op WordPress met een eigen thema.', tags: ['Webdesign', 'Ontwikkeling'] },
+	{ name: 'PayIBAN', line: 'Website voor iDEAL, iDIN en automatische incasso.', tags: ['Webdesign', 'Ontwikkeling'] },
+	{ name: 'Bedankjevrijwilliger', line: 'Een platform om vrijwilligers met een video te bedanken.', tags: ['Grafisch design', 'Webdesign', 'Ontwikkeling'] },
+	{ name: 'Vrijwilligersprijzen.tv', line: 'Uitzendsite voor de vrijwilligersprijzen van 2021.', tags: ['Webdesign', 'Ontwikkeling'] },
+	{ name: 'Vrijwilligersprijzen.nl', line: 'Inzendingen voor de vrijwilligersprijzen, in de vorm van presentaties.', tags: ['Webdesign', 'Ontwikkeling'] },
+];
+
+const roles = [
+	{ company: 'Enrise', role: 'Software developer, UI/UX designer', years: '2022 tot nu' },
+	{ company: 'Digital Forge', role: 'Medeoprichter, UI/UX designer, front-end developer', years: '2020 tot 2022' },
+	{ company: 'Doen IT', role: 'Medeoprichter, UI/UX designer, front-end developer', years: '2018 tot 2020' },
+	{ company: 'Launchtin', role: 'Medeoprichter, grafisch en UI/UX designer, front-end developer', years: '2015 tot 2018' },
+	{ company: 'Freelance', role: 'Grafisch en UI/UX designer, front-end developer', years: '2013 tot 2022' },
+	{ company: 'Celebrate Media', role: 'Webdesigner', years: '2013' },
+];
 ---
 
 <div class="pg home">
@@ -32,7 +71,10 @@ const suggestions = [
 	<div class="ask">
 		<form class="bar">
 			<label for="q" class="sr">Vraag Marc iets</label>
-			<input id="q" class="field" type="text" placeholder="Vraag me alles" autocomplete="off" />
+			<!-- The placeholder is a blank, so :placeholder-shown still tells the CSS when the field is empty;
+			     the rotating hint shows in its place. -->
+			<input id="q" class="field" type="text" placeholder=" " autocomplete="off" />
+			<span class="hint" aria-hidden="true" data-hints={JSON.stringify(hints)}>{hints[0]}</span>
 			<button type="submit" class="send" aria-label="Verstuur">
 				<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 					<path d="M12 19V5"></path><path d="M6 11l6-6 6 6"></path>
@@ -418,6 +460,7 @@ const suggestions = [
 		transform: none;
 	}
 	.bar {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 6px;
@@ -449,6 +492,21 @@ const suggestions = [
 	.field::placeholder {
 		color: var(--muted);
 		opacity: 1;
+	}
+	/* Over the field, clear of the send button (40px + 6px gap + 5px padding); gone once there is text. */
+	.hint {
+		position: absolute;
+		inset: 0 51px 0 20px;
+		display: flex;
+		align-items: center;
+		overflow: hidden;
+		font-size: 15px;
+		color: var(--muted);
+		white-space: nowrap;
+		pointer-events: none;
+	}
+	.field:not(:placeholder-shown) ~ .hint {
+		visibility: hidden;
 	}
 	.send {
 		flex: none;
@@ -989,6 +1047,41 @@ const suggestions = [
 		requestAnimationFrame(tick);
 	}
 
+	// The hint in the empty ask bar moves on every few seconds, decoding into the next line as the
+	// title on marcruemekorf.nl does (scramble-text.js on main): random letters that settle into the
+	// real text from left to right. Spaces stay put, so the words keep their shape while it settles.
+	// It waits while there is text in the field or nobody is looking.
+	const SCRAMBLE = { upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', lower: 'abcdefghijklmnopqrstuvwxyz!@#$%^&*-+=?' };
+	const PER_CHAR = 35; // ms each character takes to settle, so long and short lines type at one pace
+	function scrambleTo(el: HTMLElement, text: string) {
+		const start = performance.now();
+		const duration = text.length * PER_CHAR;
+		const tick = (now: number) => {
+			const progress = Math.min((now - start) / duration, 1);
+			const settled = Math.floor(progress * text.length);
+			el.textContent = [...text]
+				.map((ch, i) => {
+					if (ch === ' ' || i < settled) return ch;
+					const pool = ch !== ch.toLowerCase() ? SCRAMBLE.upper : SCRAMBLE.lower;
+					return pool[Math.floor(Math.random() * pool.length)];
+				})
+				.join('');
+			if (progress < 1) requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+	}
+
+	function rotateHints() {
+		const hint = form.querySelector<HTMLElement>('.hint')!;
+		const lines: string[] = JSON.parse(hint.dataset.hints!);
+		let i = 0;
+		setInterval(() => {
+			if (input.value || document.hidden) return;
+			i = (i + 1) % lines.length;
+			scrambleTo(hint, lines[i]);
+		}, 4500);
+	}
+
 	// Near the pointer the resting orb leans a few pixels towards it, easing there and back slowly.
 	function followPointer() {
 		const REACH = 280; // px from the orb's centre where the pull starts
@@ -1175,5 +1268,6 @@ const suggestions = [
 	if (!calm) {
 		followPointer();
 		wakeOnTyping();
+		rotateHints();
 	}
 </script>
