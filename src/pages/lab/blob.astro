@@ -1,0 +1,47 @@
+---
+import Bare from '../../layouts/Bare.astro';
+---
+
+<Bare title="Blob · Lab">
+	<canvas id="scene"></canvas>
+</Bare>
+
+<script>
+	import * as THREE from 'three';
+	import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+	import vertexShader from '../../components/three/blob.vert?raw';
+	import fragmentShader from '../../components/three/blob.frag?raw';
+
+	const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
+	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+	renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+	const scene = new THREE.Scene();
+	const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+	camera.position.set(0, 0, 4);
+	const controls = new OrbitControls(camera, canvas);
+	controls.enableDamping = true;
+
+	const uniforms = { u_time: { value: 0 } };
+	const blob = new THREE.Mesh(
+		new THREE.IcosahedronGeometry(1, 64),
+		new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms }),
+	);
+	scene.add(blob);
+
+	function resize() {
+		renderer.setSize(innerWidth, innerHeight, false);
+		camera.aspect = innerWidth / innerHeight;
+		camera.updateProjectionMatrix();
+	}
+	addEventListener('resize', resize);
+	resize();
+
+	const clock = new THREE.Clock();
+	renderer.setAnimationLoop(() => {
+		uniforms.u_time.value = clock.getElapsedTime();
+		blob.rotation.y += 0.002;
+		controls.update();
+		renderer.render(scene, camera);
+	});
+</script>
