@@ -1045,7 +1045,7 @@ const roles = [
 	import { animate, type AnimationPlaybackControls } from 'motion';
 	import type { ShaderInstance } from 'shaders/js';
 	import { background } from './shaders/background';
-	import { auras, burst, dim, drift, flash, flicker, greet, miss, mood, orb, orbOptions, press, pulse, speech, spin, thinking, typing, type Track } from './shaders/orb';
+	import { auras, burst, dim, drift, flash, flicker, greet, mood, orb, orbOptions, press, pulse, speech, spin, thinking, typing, type Track } from './shaders/orb';
 	import type { Asteroids } from './games/asteroids';
 
 	const page = document.querySelector<HTMLElement>('.pg')!;
@@ -1111,18 +1111,10 @@ const roles = [
 	}
 
 	// Writes one track's value into its layer. A transform key ("transform.rotation") lives inside
-	// the layer's transform prop; a colour track's value is a mix between its two colours.
+	// the layer's transform prop.
 	function setter(shader: ShaderInstance, track: Track<number>) {
-		const { colors } = track;
-		if (colors) return (value: number) => shader.update(track.codeId, { [track.prop]: mix(colors, value) });
 		const [prop, key] = track.prop.split('.');
 		return (value: number) => shader.update(track.codeId, { [prop]: key ? { [key]: value } : value });
-	}
-
-	function mix([from, to]: [string, string], amount: number) {
-		const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-		const [a, b] = [channels(from), channels(to)];
-		return '#' + a.map((c, i) => Math.round(c + (b[i] - c) * amount).toString(16).padStart(2, '0')).join('');
 	}
 
 	// The edge breathes and its bright side wanders for as long as the page is open. The pulse's
@@ -1444,23 +1436,6 @@ const roles = [
 		);
 	}
 
-	// Not knowing the answer, the red glow whirls out from behind the moon and back (see `miss`): its
-	// distance rises and falls on a half sine while it turns, so it spirals out and in.
-	function whirl() {
-		if (!orbShader) return;
-		const shader = orbShader;
-		const start = Math.random() * Math.PI * 2;
-		animate(0, 1, {
-			duration: miss.duration,
-			ease: 'linear',
-			onUpdate: (p) => {
-				const reach = miss.reach * Math.sin(Math.PI * p);
-				const angle = start + miss.turns * Math.PI * 2 * p;
-				shader.update(miss.codeId, { center: { x: 0.5 + reach * Math.cos(angle), y: 0.5 + reach * Math.sin(angle) } });
-			},
-		});
-	}
-
 	// Not knowing the answer, the orb shakes its head: a wobble added on top of the float and the lean,
 	// which own its translate.
 	function shake() {
@@ -1490,11 +1465,7 @@ const roles = [
 			thinkingLabel.hidden = true;
 			show(topic);
 			if (calm) return;
-			if (topic === 'other') {
-				playSurge(miss);
-				whirl();
-				shake();
-			}
+			if (topic === 'other') shake();
 			speak(topic);
 		}, thinking.duration * 1000);
 	}

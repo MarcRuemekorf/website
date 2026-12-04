@@ -10,7 +10,6 @@ const BLOOM = 'idmx7b2fnciozk2ds6v';
 const CORONA_FADE = 'idmx7cllby4q636xp1t';
 const AURA_BLUE = 'orb-aura-blue';
 const AURA_PINK = 'orb-aura-pink';
-const AURA_RED = 'orb-aura-red';
 
 export const orb: PresetConfig = {
 	components: [
@@ -50,19 +49,16 @@ export const orb: PresetConfig = {
 			},
 		},
 		// Two coloured glows wandering behind the moon (see `auras` below); they show only when one
-		// drifts out to the rim, where the bloom picks them up. Their centres are set by the page. The
-		// red one stays behind the moon until a question goes unanswered (see `miss`).
+		// drifts out to the rim, where the bloom picks them up. Their centres are set by the page.
 		// Large and only this soft: at softness 1 (or lower opacity) the colour fades out before it
 		// clears the moon, and nothing shows at all.
 		...[
 			{ id: AURA_BLUE, color: '#3b9dff' },
 			{ id: AURA_PINK, color: '#ff5ac8' },
-			// Firmer than the others, so it comes out as a solid red rather than a haze.
-			{ id: AURA_RED, color: '#ff1a1a', softness: 0.2 },
-		].map(({ id, color, softness = 0.4 }) => ({
+		].map(({ id, color }) => ({
 			type: 'Circle' as const,
 			id,
-			props: { color, radius: 0.8, softness, center: { x: 0.5, y: 0.5 }, maskSource: CORONA_FADE },
+			props: { color, radius: 0.8, softness: 0.4, center: { x: 0.5, y: 0.5 }, maskSource: CORONA_FADE },
 		})),
 		{
 			// Under the ring and the bloom, so their light spills over its edge and no hard line remains.
@@ -92,8 +88,6 @@ export interface Track<T> {
 	codeId: string;
 	prop: string;
 	keyframes: { time: number; value: T; cubicBezier?: [number, number, number, number] }[];
-	// A colour track: the value (0–1) is how far the colour has mixed from the first to the second.
-	colors?: [string, string];
 }
 
 // The editor's "Thinking" animation: a sped-up, deeper version of the pulse. The edge surges twice
@@ -186,31 +180,6 @@ export const burst = (charge: number) =>
 // Answering: each row of the answer kicks the glow by `kick` as it rises in, so the orb seems to
 // speak it, a blip per line or a short glow over a long list.
 export const speech = { kick: 0.25 };
-
-// A question it has no answer to: a red glow, hidden behind the moon, whirls out past the rim and
-// back in (`turns` times round in `duration` s, reaching `reach`), lighting the corona red as it
-// goes, while the bloom flares and the edge itself flushes a brighter red.
-const MISS = surge(0.4, 0.15, { thickness: 0.055, softness: 0.09, intensity: 24, size: 9 });
-export const miss = {
-	duration: MISS.duration,
-	tracks: [
-		...MISS.tracks,
-		{
-			codeId: EDGE,
-			prop: 'color',
-			colors: ['#ffffff', '#ff4d4d'],
-			keyframes: [
-				{ time: 0, value: 0 },
-				{ time: 0.08, value: 1, cubicBezier: SURGE },
-				{ time: 0.25, value: 1 },
-				{ time: 0.4, value: 0, cubicBezier: SETTLE },
-			],
-		},
-	] satisfies Track<number>[],
-	codeId: AURA_RED,
-	turns: 1,
-	reach: 0.55,
-};
 
 // Coming back to the page after a while: two soft blips of the bloom, like a double blink.
 export const greet = {
