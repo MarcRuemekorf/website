@@ -52,6 +52,7 @@ const roles = [
 
 <div class="pg home">
 	<canvas class="background" aria-hidden="true"></canvas>
+	<div class="streaks" aria-hidden="true"></div>
 
 	<button type="button" class="orbw" aria-label="Terug naar het begin">
 		<span class="aura blue" aria-hidden="true"></span>
@@ -229,8 +230,58 @@ const roles = [
 		/* Above the background canvas, below the orb, the text and the ask bar. */
 		z-index: 1;
 		pointer-events: none;
-		box-shadow: inset 0 0 27px 1px rgba(255, 255, 255, 0.42);
+		box-shadow: inset 0 0 27px 1px rgba(255, 255, 255, 0.25);
 		animation: screen-edge 11s ease-in-out infinite;
+	}
+	/* Light streaks running along the screen edge, over the even glow above so the frame never reads
+	   as a ruled line. Each layer is a few soft arcs of light around the page's centre, turning at
+	   its own uneven pace (the two in opposite directions); the mask keeps only a band along the
+	   edges, so an arc shows as a streak travelling along them. Periods share no rhythm with each
+	   other or the glow's 11 s, so streaks meet, merge and part without visibly repeating. */
+	.streaks {
+		position: fixed;
+		inset: 0;
+		z-index: 1;
+		pointer-events: none;
+		/* Bright against the edge, falling off fast inwards, so a streak hugs it instead of smearing. */
+		--edge-band: #000, rgba(0, 0, 0, 0.3) 8px, rgba(0, 0, 0, 0.08) 20px, transparent 36px, transparent calc(100% - 36px),
+			rgba(0, 0, 0, 0.08) calc(100% - 20px), rgba(0, 0, 0, 0.3) calc(100% - 8px), #000;
+		mask:
+			linear-gradient(to right, var(--edge-band)),
+			linear-gradient(to bottom, var(--edge-band));
+	}
+	.streaks::before,
+	.streaks::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+	.streaks::before {
+		background: conic-gradient(
+			from var(--streak-a),
+			transparent 0deg,
+			rgba(255, 255, 255, 0.45) 16deg,
+			transparent 42deg,
+			transparent 118deg,
+			rgba(255, 255, 255, 0.25) 136deg,
+			transparent 158deg,
+			transparent 214deg,
+			rgba(255, 255, 255, 0.38) 240deg,
+			transparent 272deg
+		);
+		animation: streak-a 37s ease-in-out infinite;
+	}
+	.streaks::after {
+		background: conic-gradient(
+			from var(--streak-b),
+			transparent 0deg,
+			rgba(255, 255, 255, 0.3) 22deg,
+			transparent 50deg,
+			transparent 170deg,
+			rgba(255, 255, 255, 0.36) 192deg,
+			transparent 220deg
+		);
+		animation: streak-b 53s ease-in-out infinite;
 	}
 	/* Extra edge light while someone types, faded in by the typing energy (--wake, 0–1, set by the
 	   script). A layer of its own, so it adds to ::before's breathing and flashes instead of
@@ -246,13 +297,13 @@ const roles = [
 	}
 	@keyframes screen-edge {
 		32% {
-			box-shadow: inset 0 0 31px 2px rgba(255, 255, 255, 0.46);
+			box-shadow: inset 0 0 31px 2px rgba(255, 255, 255, 0.28);
 		}
 		55% {
-			box-shadow: inset 0 0 25px 1px rgba(255, 255, 255, 0.4);
+			box-shadow: inset 0 0 25px 1px rgba(255, 255, 255, 0.24);
 		}
 		77% {
-			box-shadow: inset 0 0 29px 1px rgba(255, 255, 255, 0.44);
+			box-shadow: inset 0 0 29px 1px rgba(255, 255, 255, 0.26);
 		}
 	}
 
@@ -713,6 +764,48 @@ const roles = [
 			--float: 2px;
 		}
 	}
+	@property --streak-a {
+		syntax: '<angle>';
+		inherits: false;
+		initial-value: 0deg;
+	}
+	@property --streak-b {
+		syntax: '<angle>';
+		inherits: false;
+		initial-value: 0deg;
+	}
+	/* Uneven turns: each speeds up and lingers in its own places, never a steady sweep. */
+	@keyframes streak-a {
+		30% {
+			--streak-a: 95deg;
+		}
+		52% {
+			--streak-a: 140deg;
+		}
+		81% {
+			--streak-a: 290deg;
+		}
+		to {
+			--streak-a: 360deg;
+		}
+	}
+	@keyframes streak-b {
+		from {
+			--streak-b: 360deg;
+		}
+		24% {
+			--streak-b: 300deg;
+		}
+		47% {
+			--streak-b: 170deg;
+		}
+		70% {
+			--streak-b: 125deg;
+		}
+		to {
+			--streak-b: 0deg;
+		}
+	}
 	@keyframes edge-pulse {
 		31% {
 			box-shadow:
@@ -818,6 +911,7 @@ const roles = [
 	}
 	@media (prefers-reduced-motion: reduce) {
 		*,
+		*::before,
 		*::after {
 			animation: none !important;
 			transition: none !important;
@@ -990,7 +1084,7 @@ const roles = [
 	// The screen edge flashes in step with the orb: its keyframes follow the surge's bloom track
 	// (same times and easing), brighter and reaching further in as the bloom rises. Played on top of
 	// the edge's own CSS breathing, which takes over again when it ends.
-	const edge = { blur: 27, spread: 1, alpha: 0.42 }; // the resting glow, as in .pg::before
+	const edge = { blur: 27, spread: 1, alpha: 0.25 }; // the resting glow, as in .pg::before
 	function flashEdge(surge: Surge) {
 		const bloom = surge.tracks.find((track) => track.prop === 'intensity');
 		if (!bloom) return;
