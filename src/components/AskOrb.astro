@@ -366,6 +366,19 @@ const roles = [
 			-3px -4px 17px 2px rgba(255, 255, 255, 0.3),
 			0 0 35px 5px rgba(255, 255, 255, 0.12);
 	}
+	/* A faint pool of light on the page around the orb, breathing with it (--breath, 0–1, set by the
+	   pulse) and rising with its glow (--wake). Behind the orb and clear of its disc, so only the
+	   light past the rim shows; part of the orb, so it moves, wakes and shrinks with it. */
+	.orbw::before {
+		content: '';
+		position: absolute;
+		inset: -150%;
+		z-index: -1;
+		border-radius: 50%;
+		pointer-events: none;
+		background: radial-gradient(closest-side, transparent 24%, rgba(255, 255, 255, 0.035) 27%, transparent);
+		opacity: calc(0.6 + 0.25 * var(--breath, 0.5) + 0.4 * var(--wake, 0));
+	}
 	/* Held down, the orb tenses up slowly; let go, it springs back. */
 	.orbw.charging {
 		--squeeze: 1.2s;
@@ -1109,7 +1122,19 @@ const roles = [
 	function playAmbient(shader: ShaderInstance) {
 		pulseRun = pulse.tracks.map((track) => {
 			const set = setter(shader, track);
-			return play(track, pulse.duration, track.prop === 'thickness' ? (value) => set(value * edgeScale) : set, Infinity);
+			if (track.prop !== 'thickness') return play(track, pulse.duration, set, Infinity);
+			// The thickness also tells the light around the orb how far into a breath it is (0–1).
+			const values = track.keyframes.map((key) => key.value);
+			const [low, high] = [Math.min(...values), Math.max(...values)];
+			return play(
+				track,
+				pulse.duration,
+				(value) => {
+					set(value * edgeScale);
+					orbButton.style.setProperty('--breath', ((value - low) / (high - low)).toFixed(2));
+				},
+				Infinity,
+			);
 		});
 		for (const track of drift.tracks) {
 			const rotate = setter(shader, track);
