@@ -394,8 +394,12 @@ const roles = [
 		opacity: 1;
 	}
 	/* Every animation list on the orb starts with `wake`: it lights up as the page opens, whichever
-	   orb is showing (see @keyframes wake). Listed in each, so the lists switching over (shader up,
-	   question asked) never restart it. */
+	   orb is showing (see @keyframes wake). Listed in each, this base one included, so it is never
+	   missing while the lists switch over (shader up, a question asked, back home): an animation
+	   that drops out of the list and comes back would play again. */
+	.orbw {
+		animation: wake 1.6s ease-out 0.2s backwards;
+	}
 	.home .orbw {
 		animation:
 			wake 1.6s ease-out 0.2s backwards,
