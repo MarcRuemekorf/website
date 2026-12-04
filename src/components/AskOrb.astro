@@ -1,7 +1,7 @@
 ---
 // The homepage: ask the orb a question, it thinks, the answer appears below it. Answers are written
-// here and picked by keyword; nothing is generated. Two WebGPU canvases: the fog fills the page,
-// the orb has its own small canvas so its bloom stays cheap.
+// here and picked by keyword; nothing is generated. Two WebGPU canvases: the background fills the
+// page, the orb has its own small canvas so its bloom stays cheap.
 const suggestions = [
 	{ topic: 'about', label: 'Over mij', question: 'Vertel eens wat over jezelf' },
 	{ topic: 'work', label: 'Werk', question: 'Laat je werk eens zien' },
@@ -51,7 +51,7 @@ const roles = [
 ---
 
 <div class="pg home">
-	<canvas class="fog" aria-hidden="true"></canvas>
+	<canvas class="background" aria-hidden="true"></canvas>
 
 	<button type="button" class="orbw" aria-label="Terug naar het begin">
 		<span class="aura blue" aria-hidden="true"></span>
@@ -211,7 +211,7 @@ const roles = [
 		color: #fff;
 	}
 
-	.fog {
+	.background {
 		position: fixed;
 		inset: 0;
 		width: 100%;
@@ -225,7 +225,7 @@ const roles = [
 		content: '';
 		position: fixed;
 		inset: 0;
-		/* Above the fog canvas, below the orb, the text and the ask bar. */
+		/* Above the background canvas, below the orb, the text and the ask bar. */
 		z-index: 1;
 		pointer-events: none;
 		box-shadow: inset 0 0 27px 1px rgba(255, 255, 255, 0.42);
@@ -827,7 +827,7 @@ const roles = [
 <script>
 	import { animate, type AnimationPlaybackControls } from 'motion';
 	import type { ShaderInstance } from 'shaders/js';
-	import { fog } from './shaders/fog';
+	import { background } from './shaders/background';
 	import { auras, dim, drift, flash, flicker, orb, orbOptions, pulse, spin, thinking, typing, type Track } from './shaders/orb';
 	import type { Asteroids } from './games/asteroids';
 
@@ -857,8 +857,8 @@ const roles = [
 		// The engine is ~0.8 MB gzipped: fetch it after the page works, and only where it can run.
 		const { createShader } = await import('shaders/js');
 		const options = { disableTelemetry: true };
-		const [background, orbInstance] = await Promise.all([
-			createShader(page.querySelector('.fog')!, fog, options),
+		const [backgroundInstance, orbInstance] = await Promise.all([
+			createShader(page.querySelector('.background')!, background, options),
 			createShader(page.querySelector('.orb')!, orb, {
 				...options,
 				...orbOptions,
@@ -871,7 +871,7 @@ const roles = [
 		]);
 		orbShader = orbInstance;
 		if (calm) {
-			background.pause();
+			backgroundInstance.pause();
 			orbInstance.pause();
 		} else {
 			playAmbient(orbInstance);
