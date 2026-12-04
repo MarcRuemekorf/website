@@ -52,7 +52,10 @@ const roles = [
 
 <div class="pg home">
 	<canvas class="background" aria-hidden="true"></canvas>
-	<div class="streaks" aria-hidden="true"></div>
+	<div class="streaks" aria-hidden="true">
+		<span class="tint blue"></span>
+		<span class="tint pink"></span>
+	</div>
 
 	<button type="button" class="orbw" aria-label="Terug naar het begin">
 		<span class="aura blue" aria-hidden="true"></span>
@@ -282,6 +285,27 @@ const roles = [
 			transparent 220deg
 		);
 		animation: streak-b 53s ease-in-out infinite;
+	}
+	/* The orb's two colours along the edge too: a blue and a pink streak, each turning its own way at
+	   its own pace and hidden most of the time, peeking out now and then like the glows behind the
+	   orb. Hidden unless animated, so they stay away for reduced motion. */
+	.tint {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		background: conic-gradient(from var(--tint-turn), transparent 0deg, rgba(var(--tint), 0.55) 22deg, transparent 52deg);
+	}
+	.tint.blue {
+		--tint: 59, 157, 255;
+		animation:
+			tint-turn 41s ease-in-out infinite,
+			tint-peek 29s ease-in-out -7s infinite;
+	}
+	.tint.pink {
+		--tint: 255, 90, 200;
+		animation:
+			tint-turn 59s ease-in-out -18s infinite reverse,
+			tint-peek 47s ease-in-out -30s infinite;
 	}
 	/* Extra edge light while someone types, faded in by the typing energy (--wake, 0–1, set by the
 	   script). A layer of its own, so it adds to ::before's breathing and flashes instead of
@@ -774,6 +798,11 @@ const roles = [
 		inherits: false;
 		initial-value: 0deg;
 	}
+	@property --tint-turn {
+		syntax: '<angle>';
+		inherits: false;
+		initial-value: 0deg;
+	}
 	/* Uneven turns: each speeds up and lingers in its own places, never a steady sweep. */
 	@keyframes streak-a {
 		30% {
@@ -804,6 +833,37 @@ const roles = [
 		}
 		to {
 			--streak-b: 0deg;
+		}
+	}
+	@keyframes tint-turn {
+		28% {
+			--tint-turn: 110deg;
+		}
+		49% {
+			--tint-turn: 150deg;
+		}
+		77% {
+			--tint-turn: 300deg;
+		}
+		to {
+			--tint-turn: 360deg;
+		}
+	}
+	/* Hidden for most of the loop: a short, faint peek and a longer, fuller one. */
+	@keyframes tint-peek {
+		0%,
+		13%,
+		31%,
+		54%,
+		87%,
+		100% {
+			opacity: 0;
+		}
+		22% {
+			opacity: 0.5;
+		}
+		70% {
+			opacity: 1;
 		}
 	}
 	@keyframes edge-pulse {
