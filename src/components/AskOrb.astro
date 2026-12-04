@@ -356,7 +356,8 @@ const roles = [
 		transition:
 			left 0.9s var(--ease),
 			top 0.9s var(--ease),
-			transform 0.9s var(--ease);
+			transform 0.9s var(--ease),
+			scale var(--squeeze, 0.4s) var(--squeeze-ease, cubic-bezier(0.3, 1.6, 0.5, 1));
 		/* A still eclipse, shown until the shader is up and for good where WebGPU is missing. */
 		background: #000;
 		box-shadow:
@@ -364,6 +365,12 @@ const roles = [
 			0 0 7px 3px rgba(255, 255, 255, 0.6),
 			-3px -4px 17px 2px rgba(255, 255, 255, 0.3),
 			0 0 35px 5px rgba(255, 255, 255, 0.12);
+	}
+	/* Held down, the orb tenses up slowly; let go, it springs back. */
+	.orbw.charging {
+		--squeeze: 1.2s;
+		--squeeze-ease: ease-out;
+		scale: 0.95;
 	}
 	.orbw.live {
 		background: none;
@@ -1021,7 +1028,7 @@ const roles = [
 	import { animate, type AnimationPlaybackControls } from 'motion';
 	import type { ShaderInstance } from 'shaders/js';
 	import { background } from './shaders/background';
-	import { auras, dim, drift, flash, flicker, greet, mood, orb, orbOptions, pulse, spin, thinking, typing, type Track } from './shaders/orb';
+	import { auras, burst, dim, drift, flash, flicker, greet, mood, orb, orbOptions, press, pulse, spin, thinking, typing, type Track } from './shaders/orb';
 	import type { Asteroids } from './games/asteroids';
 
 	const page = document.querySelector<HTMLElement>('.pg')!;
@@ -1135,10 +1142,10 @@ const roles = [
 	let drifted = 0;
 	let spun = 0;
 	let turn = (_degrees: number) => {};
-	function playSpin() {
+	function playSpin(degrees = spin.degrees, duration = spin.duration) {
 		if (!orbShader || calm) return;
-		animate(spun, spun + spin.degrees, {
-			duration: spin.duration,
+		animate(spun, spun + degrees, {
+			duration,
 			ease: spin.ease,
 			onUpdate: (degrees) => turn((spun = degrees)),
 		});
@@ -1210,7 +1217,7 @@ const roles = [
 		setTimeout(
 			() => {
 				const busy = page.classList.contains('playing') || page.classList.contains('dozing');
-				if (!surgeRun.length && !document.hidden && energy < 0.05 && !busy) playSurge(flicker);
+				if (!surgeRun.length && !document.hidden && energy < 0.05 && !charging && !busy) playSurge(flicker);
 				scheduleFlicker();
 			},
 			6000 + Math.random() * 10000,
@@ -1267,9 +1274,13 @@ const roles = [
 	}
 
 	// Typing builds up energy that fades on its own; the bloom and the screen edge follow it, so
-	// every key shows and both settle once someone stops. A surge owns the bloom while it plays, so
-	// typing leaves it alone then. The edge reacts without WebGPU too.
+	// every key shows and both settle once someone stops. Pointing at the orb and holding it down
+	// (see `press`) light the same glow; it shows whichever is highest. A surge owns the bloom while
+	// it plays, so the glow leaves it alone then. The edge reacts without WebGPU too.
 	let energy = 0;
+	let hovered = false;
+	let charging = false;
+	let charge = 0;
 	function wakeOnTyping() {
 		input.addEventListener('input', () => (energy = Math.min(1, energy + typing.kick)));
 		let shown = 0;
@@ -1278,8 +1289,10 @@ const roles = [
 			const dt = Math.min((now - last) / 1000, 0.1);
 			last = now;
 			energy *= 0.5 ** (dt / typing.halfLife);
+			if (charging) charge = Math.min(1, charge + dt / press.charge);
+			const level = Math.max(energy, hovered ? press.hover : 0, charge);
 			const before = shown;
-			shown += (energy - shown) * (1 - Math.exp(-dt / typing.attack));
+			shown += (level - shown) * (1 - Math.exp(-dt / typing.attack));
 			if (shown < 0.001) shown = 0;
 			if (shown !== before) page.style.setProperty('--wake', shown.toFixed(3));
 			if (shown !== before && orbShader && !surgeRun.length) {
@@ -1423,10 +1436,38 @@ const roles = [
 	page.querySelectorAll<HTMLButtonElement>('.sg').forEach((button) => {
 		button.addEventListener('click', () => ask(button.dataset.question!, button.dataset.topic));
 	});
+	// Holding the orb down charges it; the click that follows bursts with what was charged, or is a
+	// plain flash after a short press (or a key).
+	let released = 0;
+	orbButton.addEventListener('pointerenter', (e) => (hovered = e.pointerType === 'mouse'));
+	orbButton.addEventListener('pointerleave', () => (hovered = false));
+	orbButton.addEventListener('pointerdown', (e) => {
+		if (e.button !== 0 || calm) return;
+		stopSurge();
+		released = 0;
+		charging = true;
+		orbButton.classList.add('charging');
+	});
+	const letGo = () => {
+		if (!charging) return;
+		released = charge;
+		charging = false;
+		charge = 0;
+		orbButton.classList.remove('charging');
+	};
+	addEventListener('pointerup', letGo);
+	addEventListener('pointercancel', letGo);
 	orbButton.addEventListener('click', () => {
+		const held = released;
+		released = 0;
 		goHome();
-		playSurge(flash);
-		playSpin();
+		if (held > press.min) {
+			playSurge(burst(held));
+			playSpin(spin.degrees + (press.spin - spin.degrees) * held, spin.duration + 0.5 * held);
+		} else {
+			playSurge(flash);
+			playSpin();
+		}
 	});
 
 	// Playing ----------------------------------------------------------------------------------------

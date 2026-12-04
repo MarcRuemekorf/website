@@ -165,6 +165,18 @@ export const dim = surge(3.2, 0.7, { thickness: 0.03, softness: 0.07, intensity:
 // Now and then on its own: a smaller, softer flicker, so the orb feels alive.
 export const flicker = surge(0.9, 0.3, { thickness: 0.055, softness: 0.092, intensity: 13 });
 
+// Pointing at the orb lifts its glow a little (`hover`, as a touch of typing would); holding it down
+// charges it to full glow over `charge` s. Let go with more than `min` charged and it bursts: a
+// flash bigger and wider the longer it was held, and a spin of up to `spin` degrees.
+export const press = { hover: 0.15, charge: 1.2, min: 0.25, spin: 360 };
+export const burst = (charge: number) =>
+	surge(0.4 + 0.4 * charge, 0.1 + 0.05 * charge, {
+		thickness: 0.052 + 0.01 * charge,
+		softness: 0.09 + 0.01 * charge,
+		intensity: 26 + 16 * charge,
+		size: 14 + 10 * charge,
+	});
+
 // Coming back to the page after a while: two soft blips of the bloom, like a double blink.
 export const greet = {
 	duration: 1,
