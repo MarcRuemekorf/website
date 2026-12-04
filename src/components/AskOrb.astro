@@ -1032,7 +1032,7 @@ const roles = [
 	import { animate, type AnimationPlaybackControls } from 'motion';
 	import type { ShaderInstance } from 'shaders/js';
 	import { background } from './shaders/background';
-	import { auras, burst, dim, drift, flash, flicker, greet, mood, orb, orbOptions, press, pulse, spin, thinking, typing, type Track } from './shaders/orb';
+	import { auras, burst, dim, drift, flash, flicker, greet, mood, orb, orbOptions, press, pulse, speech, spin, thinking, typing, type Track } from './shaders/orb';
 	import type { Asteroids } from './games/asteroids';
 
 	const page = document.querySelector<HTMLElement>('.pg')!;
@@ -1394,6 +1394,27 @@ const roles = [
 	function show(topic: string | null) {
 		// Unhiding restarts each row's rise animation.
 		answers.forEach((answer) => (answer.hidden = answer.dataset.answer !== topic));
+		speaking.forEach(clearTimeout);
+		speaking = [];
+	}
+
+	// The orb speaks the answer: a kick of the glow as each row starts to rise, timed by the rows' own
+	// animation delays, so the CSS stays the one place that sets the pace.
+	let speaking: number[] = [];
+	function speak(topic: string) {
+		const rows = page.querySelectorAll<HTMLElement>(`[data-answer="${topic}"] .row`);
+		speaking = [...rows].map((row) =>
+			window.setTimeout(
+				() => (energy = Math.min(1, energy + speech.kick)),
+				parseFloat(getComputedStyle(row).animationDelay) * 1000,
+			),
+		);
+	}
+
+	// Not knowing the answer, the orb shakes its head: a wobble added on top of the float and the lean,
+	// which own its translate.
+	function shake() {
+		orbButton.animate({ translate: ['0 0', '-3px 0', '3px 0', '-2px 0', '1px 0', '0 0'] }, { duration: 600, easing: 'ease-in-out', composite: 'add' });
 	}
 
 	function setMode(mode: 'home' | 'ans') {
@@ -1418,6 +1439,9 @@ const roles = [
 		answerTimer = window.setTimeout(() => {
 			thinkingLabel.hidden = true;
 			show(topic);
+			if (calm) return;
+			if (topic === 'other') shake();
+			speak(topic);
 		}, thinking.duration * 1000);
 	}
 

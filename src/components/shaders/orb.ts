@@ -177,6 +177,10 @@ export const burst = (charge: number) =>
 		size: 14 + 10 * charge,
 	});
 
+// Answering: each row of the answer kicks the glow by `kick` as it rises in, so the orb seems to
+// speak it, a blip per line or a short glow over a long list.
+export const speech = { kick: 0.25 };
+
 // Coming back to the page after a while: two soft blips of the bloom, like a double blink.
 export const greet = {
 	duration: 1,
