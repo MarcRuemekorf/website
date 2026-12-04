@@ -659,8 +659,11 @@ const roles = [
 		justify-content: center;
 		gap: 0 4px;
 	}
+	/* Indented so the suggestions' text lines up with the ask bar's (its 20px left padding, less
+	   their own padding). */
 	.ans .sugg {
 		justify-content: flex-start;
+		padding-left: 10px;
 	}
 	.sg {
 		min-height: 44px;
@@ -1011,12 +1014,18 @@ const roles = [
 		}
 	}
 
+	/* Phones: one 16px gutter, kept by the orb, the ask bar and the answers alike. The orb lands as a
+	   50px avatar exactly as tall as the ask bar (16px down, 50px tall), 16px from the screen's edge
+	   and from the bar, which fills the rest of the row. */
 	@media (max-width: 640px) {
 		.pg {
 			--orb: 100px;
-			--ans-x: 32px;
+			--ans-x: 41px;
 			--ans-y: 41px;
-			--ans-scale: calc(32 / 100);
+			--ans-scale: calc(50 / 100);
+		}
+		.stage {
+			padding-inline: 16px;
 		}
 		.line {
 			grid-template-columns: minmax(0, 1fr) auto;
@@ -1025,10 +1034,27 @@ const roles = [
 			grid-column: 1 / -1;
 			grid-row: 2;
 		}
+		/* A project's tags go under its description: next to the name they left it no room. */
+		.line > .tags {
+			grid-column: 1 / -1;
+			grid-row: 3;
+			justify-self: start;
+			justify-content: flex-start;
+		}
 		.ans .ask {
-			left: 60px;
+			left: 82px;
 			top: 16px;
-			width: calc(100% - 76px);
+			width: calc(100% - 98px);
+		}
+		/* Slimmer suggestions, so all four still fit on one line next to the orb on a 360px phone. */
+		.sugg {
+			gap: 0;
+		}
+		.sg {
+			padding: 0 8px;
+		}
+		.ans .sugg {
+			padding-left: 12px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
