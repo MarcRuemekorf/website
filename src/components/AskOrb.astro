@@ -15,12 +15,13 @@ const hints = [
 	'Vraag me wie ik ben',
 	'Vraag waar ik heb gewerkt',
 	'Vraag hoe je me bereikt',
+	'Vraag wat voor weer het is',
 	'Typ ‘asteroids’ en verdedig de orb',
 ];
 
 // Facts from the CV at cv.marcruemekorf.nl. Brackets mark what it doesn't say yet.
 const about = [
-	{ label: 'Woont in', value: 'Weesp' },
+	{ label: 'Woont in', value: 'Amersfoort' },
 	{ label: 'Dagelijks', value: 'Software developer en UI/UX designer bij Enrise' },
 	{ label: 'Werkt met', value: 'Figma, Vue, Nuxt, React, Next, Tailwind, PHP' },
 	{ label: 'Spreekt', value: 'Nederlands, Engels' },
@@ -52,6 +53,8 @@ const roles = [
 
 <div class="pg home">
 	<canvas class="background" aria-hidden="true"></canvas>
+	<!-- Asked about the weather, live webcams where it is the same play here like an old feed. -->
+	<canvas class="tube" aria-hidden="true"></canvas>
 	<div class="streaks" aria-hidden="true">
 		<span class="tint blue"></span>
 		<span class="tint pink"></span>
@@ -160,6 +163,11 @@ const roles = [
 			</p>
 		</section>
 
+		<!-- Filled in when asked, from live data. -->
+		<section data-answer="weather" hidden>
+			<h2 class="row" data-weather="now"></h2>
+		</section>
+
 		<section data-answer="other" hidden>
 			<h2 class="row">Daar heb ik nog geen antwoord op.</h2>
 			<p class="row muted note">Vraag naar mijn werk, mijn cv, hoe je me kunt bereiken of meer informatie over mij.</p>
@@ -227,6 +235,20 @@ const roles = [
 	}
 	.background.live {
 		opacity: 1;
+	}
+	/* The weather feed: dim, so it stays a screen playing somewhere in the dark behind the answer. */
+	.tube {
+		position: fixed;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 1.4s ease-out;
+	}
+	.tube.on {
+		opacity: 0.28;
+		transition-duration: 2.5s;
 	}
 	/* The glowing screen edge. CSS rather than shader: an inset shadow hugs the real viewport on any
 	   screen shape, and works without WebGPU too. Breathes on an 11 s loop, prime against the orb's
@@ -1083,6 +1105,8 @@ const roles = [
 	import { background } from './shaders/background';
 	import { auras, burst, dim, drift, flash, flicker, greet, mood, orb, orbOptions, press, pulse, speech, spin, thinking, typing, type Track } from './shaders/orb';
 	import type { Asteroids } from './games/asteroids';
+	import type { Shot } from './weather/conditions';
+	import type { WeatherScreen } from './weather/screen';
 
 	const page = document.querySelector<HTMLElement>('.pg')!;
 	const orbButton = page.querySelector<HTMLButtonElement>('.orbw')!;
@@ -1099,6 +1123,7 @@ const roles = [
 	let surgeRun: AnimationPlaybackControls[] = [];
 	let surgeTracks: Track<number>[] = [];
 	let answerTimer = 0;
+	let asks = 0; // counts questions, so an answer that arrives after another question is dropped
 
 	// Shaders --------------------------------------------------------------------------------------
 
@@ -1442,9 +1467,11 @@ const roles = [
 	// Dutch first, English understood too. The CV comes before work, so "gewerkt", "werkervaring" or
 	// "worked" ask about the CV rather than the projects.
 	// The game is asteroids, after the original; speel, play and game start it too.
+	// "Weer" alone also means "again", so the weather needs "het weer", "voor weer" and the like.
 	function route(text: string) {
 		const s = text.toLowerCase();
 		if (/^\s*(laten\s+we\s+|let'?s\s+)?(speel|spelen|spel|play|game|asteroids)\b/.test(s)) return 'play';
+		if (/\b(het|voor|huidige|actuele)\s+weer\b|weerbericht|weersverwachting|regent|sneeuwt|temperatuur|hoe (koud|warm|heet)|graden|weather|raining|snowing|temperature|how (cold|hot|warm)|forecast/.test(s)) return 'weather';
 		if (/over (jou|je|mij)|wie ben|jezelf|stel je voor|about|who are|who is|yourself|\bbio\b|introduce/.test(s)) return 'about';
 		if (/\bcv\b|ervaring|loopbaan|carri[eè]re|achtergrond|gewerkt|opleiding|\bbaan|resume|experience|career|job|worked|background/.test(s)) return 'cv';
 		if (/\bwerk|project|gebouwd|gemaakt|portfolio|work|built|build|made|case/.test(s)) return 'work';
@@ -1455,6 +1482,7 @@ const roles = [
 	function show(topic: string | null) {
 		// Unhiding restarts each row's rise animation.
 		answers.forEach((answer) => (answer.hidden = answer.dataset.answer !== topic));
+		if (topic !== 'weather') tube?.hide();
 		speaking.forEach(clearTimeout);
 		speaking = [];
 	}
@@ -1491,15 +1519,21 @@ const roles = [
 			else return startGame();
 		}
 		clearTimeout(answerTimer);
+		const asking = ++asks;
 		activity = Math.min(1, activity + mood.kicks.ask);
 		asked.textContent = question;
 		show(null);
 		thinkingLabel.hidden = false;
 		setMode('ans');
 		playSurge(thinking);
-		answerTimer = window.setTimeout(() => {
+		// Looked up while the orb thinks; usually back before it is done.
+		const looking = topic === 'weather' ? lookOutside() : undefined;
+		answerTimer = window.setTimeout(async () => {
+			const shots = await looking;
+			if (asking !== asks) return;
 			thinkingLabel.hidden = true;
 			show(topic);
+			if (shots?.length) playFeed(shots);
 			if (calm) return;
 			if (topic === 'other') shake();
 			speak(topic);
@@ -1508,6 +1542,7 @@ const roles = [
 
 	function goHome() {
 		clearTimeout(answerTimer);
+		asks++;
 		stopSurge();
 		thinkingLabel.hidden = true;
 		show(null);
@@ -1558,6 +1593,40 @@ const roles = [
 			playSpin();
 		}
 	});
+
+	// Weather ----------------------------------------------------------------------------------------
+
+	const weatherNow = page.querySelector<HTMLElement>('[data-weather="now"]')!;
+	let tube: WeatherScreen | undefined;
+
+	// Fills in the answer and hands back the webcam shots for the feed. Never fails: when the weather
+	// can't be had, the answer says so.
+	async function lookOutside(): Promise<Shot[]> {
+		try {
+			// Loaded only now, like the game.
+			const { weather } = await import('./weather/conditions');
+			const now = await weather();
+			weatherNow.textContent = `${now.temperature}° en ${now.label} in ${now.place}.`;
+			return now.shots;
+		} catch (error) {
+			console.info(`[weather] Can't look outside (${(error as Error).message}).`);
+			weatherNow.textContent = 'Ik kan nu even niet naar buiten kijken.';
+			return [];
+		}
+	}
+
+	async function playFeed(shots: Shot[]) {
+		const { WeatherScreen } = await import('./weather/screen');
+		try {
+			tube ??= new WeatherScreen(page.querySelector<HTMLCanvasElement>('.tube')!, { still: calm });
+		} catch (error) {
+			console.info(`[weather] No screen (${(error as Error).message}).`);
+			return;
+		}
+		// Asked something else while the screen loaded.
+		if (page.querySelector<HTMLElement>('[data-answer="weather"]')!.hidden) return;
+		tube.show(shots);
+	}
 
 	// Playing ----------------------------------------------------------------------------------------
 
