@@ -2,12 +2,15 @@
 // The homepage: ask the orb a question, it thinks, the answer appears below it. Answers are written
 // here and picked by keyword; nothing is generated. Two WebGPU canvases: the background fills the
 // page, the orb has its own small canvas so its bloom stays cheap.
-const suggestions = [
-	{ topic: 'about', label: 'Over mij', question: 'Vertel eens wat over jezelf' },
-	{ topic: 'work', label: 'Werk', question: 'Laat je werk eens zien' },
-	{ topic: 'cv', label: 'CV', question: 'Wat is je achtergrond?' },
-	{ topic: 'contact', label: 'Contact', question: 'Hoe kan ik je bereiken?' },
-];
+// Given a topic, the page opens with that answer already on screen: /about, /work and so on.
+import { topics as suggestions, type Topic } from './topics';
+
+interface Props {
+	topic?: Topic;
+}
+
+const { topic } = Astro.props;
+const opening = suggestions.find((s) => s.topic === topic);
 
 // Shown in turn in the empty ask bar: one per suggestion, then the game, so it is found.
 const hints = [
@@ -51,7 +54,7 @@ const roles = [
 ];
 ---
 
-<div class="pg home">
+<div class:list={['pg', topic ? 'ans' : 'home']}>
 	<canvas class="background" aria-hidden="true"></canvas>
 	<!-- Asked about the weather, live webcams where it is the same play here like an old feed. -->
 	<canvas class="tube" data-tube="weather" aria-hidden="true"></canvas>
@@ -90,15 +93,16 @@ const roles = [
 			<span class="ring" aria-hidden="true"></span>
 		</form>
 		<div class="sugg">
-			{suggestions.map((s) => <button type="button" class="sg" data-topic={s.topic} data-question={s.question}>{s.label}</button>)}
+			{/* Links, so the pages are found without the script; with it, a click asks instead. */}
+			{suggestions.map((s) => <a class="sg" href={`/${s.topic}`} data-topic={s.topic} data-question={s.question}>{s.label}</a>)}
 		</div>
 	</div>
 
 	<main class="stage" aria-live="polite">
-		<p class="asked"></p>
+		<p class="asked">{opening?.question}</p>
 		<p class="thinking" hidden>Even denken…</p>
 
-		<section data-answer="about" hidden>
+		<section data-answer="about" hidden={topic !== 'about'}>
 			<h2 class="row">Ik ontwerp interfaces en bouw ze daarna zelf.</h2>
 			<p class="row lede">
 				Ik heb een opleiding tot mediavormgever gedaan en begon als webdesigner bij een bureau in Breda. Daar ging ik dingen niet alleen
@@ -117,7 +121,7 @@ const roles = [
 			</div>
 		</section>
 
-		<section data-answer="work" hidden>
+		<section data-answer="work" hidden={topic !== 'work'}>
 			<h2 class="row">Een paar dingen die ik heb gebouwd.</h2>
 			<div>
 				{
@@ -136,7 +140,7 @@ const roles = [
 			</div>
 		</section>
 
-		<section data-answer="cv" hidden>
+		<section data-answer="cv" hidden={topic !== 'cv'}>
 			<h2 class="row">Waar ik heb gewerkt.</h2>
 			<div>
 				{
@@ -158,7 +162,7 @@ const roles = [
 			</p>
 		</section>
 
-		<section data-answer="contact" hidden>
+		<section data-answer="contact" hidden={topic !== 'contact'}>
 			<h2 class="row wide"><a href="mailto:hallo@marcruemekorf.nl">hallo@marcruemekorf.nl</a></h2>
 			<p class="row muted note">
 				Ook te vinden op <a href="https://github.com/MarcRuemekorf">GitHub</a> en <a href="https://www.linkedin.com/in/marcruemekorf">LinkedIn</a>.
@@ -719,6 +723,8 @@ const roles = [
 		padding-left: 10px;
 	}
 	.sg {
+		display: inline-flex;
+		align-items: center;
 		min-height: 44px;
 		padding: 0 10px;
 		border: 0;
@@ -727,6 +733,7 @@ const roles = [
 		font: inherit;
 		font-size: 14px;
 		font-weight: 500;
+		text-decoration: none;
 		cursor: pointer;
 		transition: color 0.15s;
 	}
@@ -1157,10 +1164,16 @@ const roles = [
 		// The engine is ~0.8 MB gzipped: fetch it after the page works, and only where it can run.
 		const { createShader } = await import('shaders/js');
 		const backgroundCanvas = page.querySelector<HTMLCanvasElement>('.background')!;
+		// The engine sizes its canvas from the box on screen, scale included, so on an answer's own page
+		// it would take the small corner orb's size for good. Give it the unscaled size up front.
+		const orbCanvas = page.querySelector<HTMLCanvasElement>('.orb')!;
+		const orbSize = [orbCanvas.offsetWidth, orbCanvas.offsetHeight] as const;
+		orbCanvas.style.width = `${orbSize[0]}px`;
+		orbCanvas.style.height = `${orbSize[1]}px`;
 		const options = { disableTelemetry: true };
 		const [backgroundInstance, orbInstance] = await Promise.all([
 			createShader(backgroundCanvas, background, { ...options, onReady: () => backgroundCanvas.classList.add('live') }),
-			createShader(page.querySelector('.orb')!, orb, {
+			createShader(orbCanvas, orb, {
 				...options,
 				...orbOptions,
 				onReady: () => orbButton.classList.add('live'),
@@ -1170,6 +1183,8 @@ const roles = [
 				},
 			}),
 		]);
+		// Its drawing buffer was measured the same way: resize it to the unscaled size too.
+		orbInstance.resize(...orbSize);
 		orbShader = orbInstance;
 		if (calm) {
 			backgroundInstance.pause();
@@ -1527,12 +1542,22 @@ const roles = [
 		orbButton.animate({ translate: ['0 0', '-3px 0', '3px 0', '-2px 0', '1px 0', '0 0'] }, { duration: 600, easing: 'ease-in-out', composite: 'add' });
 	}
 
+	// The answers that are pages have their own address and title, kept in step with what is on
+	// screen; anything else is asked on the homepage's. Back and forward ask again (see popstate).
+	const pages = new Map([...page.querySelectorAll<HTMLAnchorElement>('.sg')].map((link) => [link.dataset.topic!, link]));
+	function address(topic: string | null, push: boolean) {
+		const link = topic ? pages.get(topic) : undefined;
+		document.title = link ? `${link.textContent} · Marc Ruemekorf` : 'Marc Ruemekorf';
+		const path = link ? `/${topic}` : '/';
+		if (push && location.pathname.replace(/(.)\/$/, '$1') !== path) history.pushState(null, '', path);
+	}
+
 	function setMode(mode: 'home' | 'ans') {
 		page.classList.toggle('home', mode === 'home');
 		page.classList.toggle('ans', mode === 'ans');
 	}
 
-	function ask(question: string, topic = route(question)) {
+	function ask(question: string, topic = route(question), push = true) {
 		// The game is for a mouse and for motion; anywhere else the orb explains instead.
 		if (topic === 'play') {
 			if (calm) topic = 'play-calm';
@@ -1541,6 +1566,7 @@ const roles = [
 		}
 		clearTimeout(answerTimer);
 		const asking = ++asks;
+		address(topic, push);
 		activity = Math.min(1, activity + mood.kicks.ask);
 		asked.textContent = question;
 		show(null);
@@ -1562,9 +1588,10 @@ const roles = [
 		}, thinking.duration * 1000);
 	}
 
-	function goHome() {
+	function goHome(push = true) {
 		clearTimeout(answerTimer);
 		asks++;
+		address(null, push);
 		stopSurge();
 		thinkingLabel.hidden = true;
 		show(null);
@@ -1579,8 +1606,19 @@ const roles = [
 		input.value = '';
 		ask(question);
 	});
-	page.querySelectorAll<HTMLButtonElement>('.sg').forEach((button) => {
-		button.addEventListener('click', () => ask(button.dataset.question!, button.dataset.topic));
+	pages.forEach((link) => {
+		link.addEventListener('click', (e) => {
+			// A new tab or window still gets the page itself.
+			if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+			e.preventDefault();
+			ask(link.dataset.question!, link.dataset.topic);
+		});
+	});
+	addEventListener('popstate', () => {
+		if (game) return;
+		const link = pages.get(location.pathname.replace(/^\/|\/$/g, ''));
+		if (link) ask(link.dataset.question!, link.dataset.topic, false);
+		else goHome(false);
 	});
 	// Holding the orb down charges it; the click that follows bursts with what was charged, or is a
 	// plain flash after a short press (or a key).
@@ -1756,6 +1794,9 @@ const roles = [
 	});
 
 	mountShaders();
+	// Opened on an answer's own page, the orb speaks it as the rows rise.
+	const opened = [...answers].find((answer) => !answer.hidden)?.dataset.answer;
+	if (opened && !calm) speak(opened);
 	if (!calm) {
 		followPointer();
 		wakeOnTyping();
