@@ -1,5 +1,5 @@
 #version 300 es
-// A webcam feed on a tired tube: the frame, washed towards phosphor grey, behind scanlines and a
+// A still on a tired tube: the frame, washed towards phosphor grey, behind scanlines and a
 // phosphor mask on bulging glass. At a cut (u_static) the picture tears, snows over and slips its
 // vertical hold (u_roll). Drawn dim by the page; the brightness here is the tube's own.
 precision highp float;

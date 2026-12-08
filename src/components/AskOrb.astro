@@ -54,7 +54,9 @@ const roles = [
 <div class="pg home">
 	<canvas class="background" aria-hidden="true"></canvas>
 	<!-- Asked about the weather, live webcams where it is the same play here like an old feed. -->
-	<canvas class="tube" aria-hidden="true"></canvas>
+	<canvas class="tube" data-tube="weather" aria-hidden="true"></canvas>
+	<!-- Asked about me, my portrait plays on the same kind of tube in the corner. -->
+	<canvas class="tube portrait" data-tube="about" aria-hidden="true"></canvas>
 	<div class="streaks" aria-hidden="true">
 		<span class="tint blue"></span>
 		<span class="tint pink"></span>
@@ -249,6 +251,25 @@ const roles = [
 	.tube.on {
 		opacity: 0.28;
 		transition-duration: 2.5s;
+	}
+	/* The portrait: out of the way in the corner, flush with the bottom and right edges, cut off
+	   towards the page by one sweep. Noise frays the sweep (turbulence pushing its edge about, like
+	   torn paper), then a light blur feathers it. The path runs past the box on the bottom and
+	   right so only the sweep is touched. */
+	.portrait {
+		inset: auto 0 0 auto;
+		width: 500px;
+		height: 500px;
+		mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cfilter id='f' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.06' numOctaves='4' seed='7' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='9' xChannelSelector='R' yChannelSelector='G'/%3E%3CfeGaussianBlur stdDeviation='1.2'/%3E%3C/filter%3E%3Cpath filter='url(%23f)' d='M120 120H6V100C8 90 10 82 14 74C18 64 21 53 28 42C33 33 36 27 42 20C48 13 55 11 62 8C70 5 79 7 88 3C94 1 100 2 120 0Z'/%3E%3C/svg%3E");
+		mask-size: 100% 100%;
+	}
+	.portrait.on {
+		opacity: 0.5;
+	}
+	@media (max-width: 1023px) {
+		.portrait {
+			display: none;
+		}
 	}
 	/* The glowing screen edge. CSS rather than shader: an inset shadow hugs the real viewport on any
 	   screen shape, and works without WebGPU too. Breathes on an 11 s loop, prime against the orb's
@@ -1106,7 +1127,7 @@ const roles = [
 	import { auras, burst, dim, drift, flash, flicker, greet, mood, orb, orbOptions, press, pulse, speech, spin, thinking, typing, type Track } from './shaders/orb';
 	import type { Asteroids } from './games/asteroids';
 	import type { Shot } from './weather/conditions';
-	import type { WeatherScreen } from './weather/screen';
+	import type { Frame, Tube, TubeOptions } from './tube/tube';
 
 	const page = document.querySelector<HTMLElement>('.pg')!;
 	const orbButton = page.querySelector<HTMLButtonElement>('.orbw')!;
@@ -1482,7 +1503,7 @@ const roles = [
 	function show(topic: string | null) {
 		// Unhiding restarts each row's rise animation.
 		answers.forEach((answer) => (answer.hidden = answer.dataset.answer !== topic));
-		if (topic !== 'weather') tube?.hide();
+		tubes.forEach((tube, owner) => owner !== topic && tube.hide());
 		speaking.forEach(clearTimeout);
 		speaking = [];
 	}
@@ -1533,7 +1554,8 @@ const roles = [
 			if (asking !== asks) return;
 			thinkingLabel.hidden = true;
 			show(topic);
-			if (shots?.length) playFeed(shots);
+			if (shots?.length) playTube('weather', shots);
+			if (topic === 'about') playPortrait();
 			if (calm) return;
 			if (topic === 'other') shake();
 			speak(topic);
@@ -1594,10 +1616,38 @@ const roles = [
 		}
 	});
 
+	// Tubes ------------------------------------------------------------------------------------------
+
+	// The old screens some answers play behind them (the weather feed, the portrait), each made the
+	// first time its answer is shown.
+	const tubes = new Map<string, Tube>();
+
+	async function playTube(topic: string, frames: Frame[], options: Omit<TubeOptions, 'still'> = {}) {
+		const { Tube } = await import('./tube/tube');
+		let tube = tubes.get(topic);
+		try {
+			tube ??= new Tube(page.querySelector<HTMLCanvasElement>(`[data-tube="${topic}"]`)!, { still: calm, ...options });
+		} catch (error) {
+			console.info(`[tube] No screen (${(error as Error).message}).`);
+			return;
+		}
+		tubes.set(topic, tube);
+		// Asked something else while the tube loaded.
+		if (page.querySelector<HTMLElement>(`[data-answer="${topic}"]`)!.hidden) return;
+		tube.show(frames);
+	}
+
+	// Next to the answer only where it has room; on smaller screens it would sit under the text.
+	function playPortrait() {
+		if (!matchMedia('(min-width: 1024px)').matches) return;
+		// Held still, a little smaller and pinned bottom right, so the corner's curve clears my head;
+		// the room it leaves is black, like the photo's own background.
+		playTube('about', [{ src: '/marcruemekorf-portrait.jpg' }], { hold: 8, zoom: [0.85, 0.85], anchor: [1, 0], glitch: 0.6 });
+	}
+
 	// Weather ----------------------------------------------------------------------------------------
 
 	const weatherNow = page.querySelector<HTMLElement>('[data-weather="now"]')!;
-	let tube: WeatherScreen | undefined;
 
 	// Fills in the answer and hands back the webcam shots for the feed. Never fails: when the weather
 	// can't be had, the answer says so.
@@ -1613,19 +1663,6 @@ const roles = [
 			weatherNow.textContent = 'Ik kan nu even niet naar buiten kijken.';
 			return [];
 		}
-	}
-
-	async function playFeed(shots: Shot[]) {
-		const { WeatherScreen } = await import('./weather/screen');
-		try {
-			tube ??= new WeatherScreen(page.querySelector<HTMLCanvasElement>('.tube')!, { still: calm });
-		} catch (error) {
-			console.info(`[weather] No screen (${(error as Error).message}).`);
-			return;
-		}
-		// Asked something else while the screen loaded.
-		if (page.querySelector<HTMLElement>('[data-answer="weather"]')!.hidden) return;
-		tube.show(shots);
 	}
 
 	// Playing ----------------------------------------------------------------------------------------

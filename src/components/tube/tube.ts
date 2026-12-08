@@ -1,18 +1,27 @@
-// Plays webcam stills as a feed on a dim tube behind the orb: a drifting fragment of each frame for
-// a few seconds, then a cut through snow and a slipping vertical hold to the next. WebGL2, since
-// the frames are textures; without it there is just no screen. With reduced motion it shows one
-// still fragment and never cuts.
-import FRAG from './screen.frag?raw';
-import type { Shot } from './conditions';
+// Plays stills on an old tube: a drifting fragment of each frame for a few seconds, then a cut
+// through snow and a slipping vertical hold to the next (or, with one frame, back to itself).
+// The weather feed and the portrait both play on it. WebGL2, since the frames are textures;
+// without it there is just no screen. With reduced motion it shows one still fragment and never cuts.
+import FRAG from './tube.frag?raw';
 
 const VERT = `#version 300 es
 in vec2 a_pos;
 void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
 
-const HOLD = 5.5; // seconds a shot stays on
 const CUT_IN = 0.12; // snow rising to the cut
 const CUT_OUT = 0.45; // and clearing after it
-const ZOOM = [1.25, 1.6]; // a fragment, not the whole view: how far each shot is cropped in
+
+export interface Frame {
+	src: string;
+}
+
+export interface TubeOptions {
+	still: boolean;
+	hold?: number; // seconds a shot stays on
+	zoom?: [number, number]; // how far each shot is cropped in, picked between the two; below 1 shrinks it
+	anchor?: [number, number]; // a fixed spot instead of a drift: 0..1 from left and from bottom
+	glitch?: number; // strength of the snow, tearing and roll at a cut, 0..1
+}
 
 interface Loaded {
 	texture: WebGLTexture;
@@ -45,7 +54,7 @@ function load(src: string) {
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 
-export class WeatherScreen {
+export class Tube {
 	private gl: WebGL2RenderingContext;
 	private uniforms: Record<string, WebGLUniformLocation | null> = {};
 	private frames: Loaded[] = [];
@@ -56,9 +65,17 @@ export class WeatherScreen {
 	private fadeTimer = 0;
 	private run = 0; // bumped by every show and hide, so frames still loading for an old one are dropped
 	private still: boolean;
+	private hold: number;
+	private zoom: [number, number];
+	private anchor?: [number, number];
+	private glitch: number;
 
-	constructor(private canvas: HTMLCanvasElement, options: { still: boolean }) {
+	constructor(private canvas: HTMLCanvasElement, options: TubeOptions) {
+		this.glitch = options.glitch ?? 1;
 		this.still = options.still;
+		this.hold = options.hold ?? 5.5;
+		this.zoom = options.zoom ?? [1.25, 1.6];
+		this.anchor = options.anchor;
 		const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false });
 		if (!gl) throw new Error('No WebGL2');
 		this.gl = gl;
@@ -80,13 +97,13 @@ export class WeatherScreen {
 	}
 
 	// Plays as soon as one frame is in; the rest join as they arrive, and one that fails is left out.
-	async show(shots: Shot[]) {
+	async show(frames: Frame[]) {
 		this.hide(true);
 		this.canvas.classList.add('on');
 		const run = ++this.run;
-		const loading = shots.map(async (shot) => {
-			const image = await load(shot.src).catch((error) => {
-				console.info(`[weather] Skipped a webcam frame (${shot.place}).`);
+		const loading = frames.map(async (frame) => {
+			const image = await load(frame.src).catch((error) => {
+				console.info(`[tube] Skipped a frame (${frame.src}).`);
 				throw error;
 			});
 			if (run === this.run) this.upload(image);
@@ -98,7 +115,7 @@ export class WeatherScreen {
 		this.frameId = requestAnimationFrame(this.draw);
 	}
 
-	// Fades out, then stops drawing and lets the frames go (their links expire anyway).
+	// Fades out, then stops drawing and lets the frames go (webcam links expire anyway).
 	hide(now = false) {
 		this.run++;
 		this.canvas.classList.remove('on');
@@ -128,7 +145,9 @@ export class WeatherScreen {
 
 	private cue(): Take {
 		const frame = this.frames[this.next++ % this.frames.length];
-		const zoom = this.still ? ZOOM[0] : ZOOM[0] + Math.random() * (ZOOM[1] - ZOOM[0]);
+		const [near, far] = this.zoom;
+		const zoom = this.still ? near : near + Math.random() * (far - near);
+		if (this.anchor) return { frame, zoom, from: this.anchor, to: this.anchor };
 		const spot = (): [number, number] => [Math.random(), Math.random()];
 		return { frame, zoom, from: spot(), to: this.still ? [0.5, 0.5] : spot() };
 	}
@@ -162,15 +181,16 @@ export class WeatherScreen {
 		let since = time - this.shotAt;
 
 		// Past the hold the snow rises; at its peak the next shot is cut in, and it clears again.
+		const hold = this.hold;
 		let snow = 0;
 		let roll = 0;
-		if (!this.still && this.frames.length > 1) {
-			if (since > HOLD) {
+		if (!this.still) {
+			if (since > hold) {
 				this.shotAt = time;
 				this.take = this.cue();
 				since = 0;
 			}
-			if (since > HOLD - CUT_IN) snow = ease((since - HOLD + CUT_IN) / CUT_IN);
+			if (since > hold - CUT_IN) snow = ease((since - hold + CUT_IN) / CUT_IN);
 			else if (since < CUT_OUT) {
 				snow = 1 - ease(since / CUT_OUT);
 				roll = 0.3 * (1 - ease(since / CUT_OUT)) ** 2;
@@ -181,12 +201,12 @@ export class WeatherScreen {
 		const ratio = this.resize();
 		gl.bindTexture(gl.TEXTURE_2D, take.frame.texture);
 		gl.uniform1i(this.uniforms.u_frame, 0);
-		gl.uniform4f(this.uniforms.u_crop, ...this.crop(take, this.still ? 0 : Math.min(since / HOLD, 1)));
+		gl.uniform4f(this.uniforms.u_crop, ...this.crop(take, this.still ? 0 : Math.min(since / hold, 1)));
 		gl.uniform2f(this.uniforms.u_resolution, this.canvas.width, this.canvas.height);
 		gl.uniform1f(this.uniforms.u_pixelRatio, ratio);
 		gl.uniform1f(this.uniforms.u_time, time);
-		gl.uniform1f(this.uniforms.u_static, snow);
-		gl.uniform1f(this.uniforms.u_roll, roll);
+		gl.uniform1f(this.uniforms.u_static, snow * this.glitch);
+		gl.uniform1f(this.uniforms.u_roll, roll * this.glitch);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		if (!this.still) this.frameId = requestAnimationFrame(this.draw);
 	};
