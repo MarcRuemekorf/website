@@ -11,6 +11,7 @@ const float TRIAD_PX = 3.0;        // width of one red-green-blue phosphor triad
 const float MASK_DIM = 0.6;        // brightness between phosphor stripes
 const float COLOUR = 0.45;         // how much of the camera's colour survives
 const float FRINGE = 0.0016;       // colour guns out of convergence
+const float WAVE = 0.0008;         // how far the scanlines wobble sideways
 const float SNOW = 0.03;           // the faint static that never quite goes away
 const float CUT_SNOW = 0.55;       // how much of the picture the snow covers at a cut
 const float VIGNETTE = 0.15;       // how much the edges dim
@@ -47,7 +48,7 @@ void main() {
 	float lines = u_resolution.y / (u_pixelRatio * LINE_PX);
 	float row = floor(p.y * lines);
 	float tick = floor(u_time * 24.0);
-	p.x += 0.0012 * sin(row * 0.21 + u_time * 5.0);
+	p.x += WAVE * sin(row * 0.21 + u_time * 5.0);
 	p.x += (hash(vec2(row, tick)) - 0.5) * 0.08 * u_static * u_static;
 	p.x += step(0.985, hash(vec2(floor(row / 12.0), tick))) * 0.01 * u_static;
 
