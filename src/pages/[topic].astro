@@ -1,0 +1,16 @@
+---
+// /about, /work, /cv and /contact: the homepage with that answer already given. Asking from here
+// works as on the homepage, and the address follows along.
+import type { GetStaticPaths } from 'astro';
+import AskOrb from '../components/AskOrb.astro';
+import { topics } from '../components/topics';
+import Site from '../layouts/Site.astro';
+
+export const getStaticPaths = (() => topics.map((t) => ({ params: { topic: t.topic }, props: t }))) satisfies GetStaticPaths;
+
+const { topic, label, description } = Astro.props;
+---
+
+<Site title={`${label} · Marc Ruemekorf`} description={description}>
+	<AskOrb topic={topic} />
+</Site>

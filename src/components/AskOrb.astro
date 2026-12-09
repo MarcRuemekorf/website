@@ -1,0 +1,1837 @@
+---
+// The homepage: ask the orb a question, it thinks, the answer appears below it. Answers are written
+// here and picked by keyword; nothing is generated. Two WebGPU canvases: the background fills the
+// page, the orb has its own small canvas so its bloom stays cheap.
+// Given a topic, the page opens with that answer already on screen: /about, /work and so on.
+import { topics as suggestions, type Topic } from './topics';
+
+interface Props {
+	topic?: Topic;
+}
+
+const { topic } = Astro.props;
+const opening = suggestions.find((s) => s.topic === topic);
+
+// Shown in turn in the empty ask bar: one per suggestion, then the game, so it is found.
+const hints = [
+	'Stel me een vraag over mijn werk',
+	'Vraag me wie ik ben',
+	'Vraag waar ik heb gewerkt',
+	'Vraag hoe je me bereikt',
+	'Vraag wat voor weer het is',
+	'Typ ‘asteroids’ en verdedig de orb',
+];
+
+// Facts from the CV at cv.marcruemekorf.nl. Brackets mark what it doesn't say yet.
+const about = [
+	{ label: 'Woont in', value: 'Amersfoort' },
+	{ label: 'Dagelijks', value: 'Software developer en UI/UX designer bij Enrise' },
+	{ label: 'Werkt met', value: 'Figma, Vue, Nuxt, React, Next, Tailwind, PHP' },
+	{ label: 'Spreekt', value: 'Nederlands, Engels' },
+	{ label: 'Naast het scherm', value: '[Jouw interesses]' },
+];
+
+// Tagged with the CV's own tags.
+const projects = [
+	{ name: 'Groenergras Hoveniers', line: 'Platform voor hoveniersbedrijven, van het eerste ontwerp tot onderhoud.', tags: ['Webdesign', 'Ontwikkeling', 'SEO'] },
+	{ name: 'Dé OnderhoudsHovenier', line: 'Een site om een hovenier in de buurt te vinden, gebouwd op WordPress.', tags: ['Webdesign', 'Ontwikkeling', 'SEO'] },
+	{ name: 'Fitland', line: 'Een nieuwe website en de Google Ads-campagnes eromheen.', tags: ['Webdesign', 'Grafisch design'] },
+	{ name: 'Smart City Plaza', line: 'Een platform voor Smart City-oplossingen, van branding tot bouw.', tags: ['Grafisch design', 'Webdesign', 'Ontwikkeling'] },
+	{ name: 'City Resort Hotels', line: 'Hotelwebsite op WordPress met een eigen thema.', tags: ['Webdesign', 'Ontwikkeling'] },
+	{ name: 'PayIBAN', line: 'Website voor iDEAL, iDIN en automatische incasso.', tags: ['Webdesign', 'Ontwikkeling'] },
+	{ name: 'Bedankjevrijwilliger', line: 'Een platform om vrijwilligers met een video te bedanken.', tags: ['Grafisch design', 'Webdesign', 'Ontwikkeling'] },
+	{ name: 'Vrijwilligersprijzen.tv', line: 'Uitzendsite voor de vrijwilligersprijzen van 2021.', tags: ['Webdesign', 'Ontwikkeling'] },
+	{ name: 'Vrijwilligersprijzen.nl', line: 'Inzendingen voor de vrijwilligersprijzen, in de vorm van presentaties.', tags: ['Webdesign', 'Ontwikkeling'] },
+];
+
+const roles = [
+	{ company: 'Enrise', role: 'Software developer, UI/UX designer', years: '2022 tot nu' },
+	{ company: 'Digital Forge', role: 'Medeoprichter, UI/UX designer, front-end developer', years: '2020 tot 2022' },
+	{ company: 'Doen IT', role: 'Medeoprichter, UI/UX designer, front-end developer', years: '2018 tot 2020' },
+	{ company: 'Launchtin', role: 'Medeoprichter, grafisch en UI/UX designer, front-end developer', years: '2015 tot 2018' },
+	{ company: 'Freelance', role: 'Grafisch en UI/UX designer, front-end developer', years: '2013 tot 2022' },
+	{ company: 'Celebrate Media', role: 'Webdesigner', years: '2013' },
+];
+---
+
+<div class:list={['pg', topic ? 'ans' : 'home']}>
+	<canvas class="background" aria-hidden="true"></canvas>
+	<!-- Asked about the weather, live webcams where it is the same play here like an old feed. -->
+	<canvas class="tube" data-tube="weather" aria-hidden="true"></canvas>
+	<!-- Asked about me, my portrait plays on the same kind of tube in the corner. -->
+	<canvas class="tube portrait" data-tube="about" aria-hidden="true"></canvas>
+	<div class="streaks" aria-hidden="true">
+		<span class="tint blue"></span>
+		<span class="tint pink"></span>
+	</div>
+
+	<button type="button" class="orbw" aria-label="Terug naar het begin">
+		<span class="aura blue" aria-hidden="true"></span>
+		<span class="aura pink" aria-hidden="true"></span>
+		<canvas class="orb" aria-hidden="true"></canvas>
+	</button>
+
+	<h1 class="intro"><span>Marc</span> Software developer, UI/UX designer</h1>
+
+	<!-- "Defend the orb", started by typing asteroids (speel or play work too). Its own canvas, above
+	     everything, never in the way. -->
+	<canvas class="game" aria-hidden="true"></canvas>
+	<div class="hud" hidden>
+		<p class="hud-score" aria-hidden="true"></p>
+		<p class="hud-msg" aria-live="polite"></p>
+	</div>
+
+	<div class="ask">
+		<form class="bar">
+			<label for="q" class="sr">Vraag Marc iets</label>
+			<input id="q" class="field" type="text" placeholder={hints[0]} data-hints={JSON.stringify(hints)} autocomplete="off" />
+			<button type="submit" class="send" aria-label="Verstuur">
+				<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+					<path d="M12 19V5"></path><path d="M6 11l6-6 6 6"></path>
+				</svg>
+			</button>
+			<span class="ring" aria-hidden="true"></span>
+		</form>
+		<div class="sugg">
+			{/* Links, so the pages are found without the script; with it, a click asks instead. */}
+			{suggestions.map((s) => <a class="sg" href={`/${s.topic}`} data-topic={s.topic} data-question={s.question}>{s.label}</a>)}
+		</div>
+	</div>
+
+	<main class="stage" aria-live="polite">
+		<p class="asked">{opening?.question}</p>
+		<p class="thinking" hidden>Even denken…</p>
+
+		<section data-answer="about" hidden={topic !== 'about'}>
+			<h2 class="row">Ik ontwerp interfaces en bouw ze daarna zelf.</h2>
+			<p class="row lede">
+				Ik heb een opleiding tot mediavormgever gedaan en begon als webdesigner bij een bureau in Breda. Daar ging ik dingen niet alleen
+				tekenen, maar ook bouwen. Daarna heb ik gefreelancet en drie kleine softwarebedrijven mee opgericht, waar ik steeds het ontwerp en de
+				front-end deed. Nu werk ik bij Enrise als software developer en UI/UX designer.
+			</p>
+			<div>
+				{
+					about.map((a, i) => (
+						<div class="row line pair" style={`animation-delay: ${0.18 + i * 0.08}s`}>
+							<span class="muted">{a.label}</span>
+							<span class="name">{a.value}</span>
+						</div>
+					))
+				}
+			</div>
+		</section>
+
+		<section data-answer="work" hidden={topic !== 'work'}>
+			<h2 class="row">Een paar dingen die ik heb gebouwd.</h2>
+			<div>
+				{
+					projects.map((p, i) => (
+						<div class="row line" style={`animation-delay: ${0.1 + i * 0.05}s`}>
+							<span class="name">{p.name}</span>
+							<span class="muted">{p.line}</span>
+							<span class="tags">
+								{p.tags.map((tag) => (
+									<span class="tag">{tag}</span>
+								))}
+							</span>
+						</div>
+					))
+				}
+			</div>
+		</section>
+
+		<section data-answer="cv" hidden={topic !== 'cv'}>
+			<h2 class="row">Waar ik heb gewerkt.</h2>
+			<div>
+				{
+					roles.map((r, i) => (
+						<div class="row line" style={`animation-delay: ${0.1 + i * 0.05}s`}>
+							<span class="name">{r.company}</span>
+							<span class="muted">{r.role}</span>
+							<span class="muted num">{r.years}</span>
+						</div>
+					))
+				}
+			</div>
+			<p class="row muted note">
+				Mediavormgeving gestudeerd aan het Koning Willem I College in Den Bosch (2009 tot 2013). Daarna heb ik mezelf via FreeCodeCamp
+				geleerd om ontwerpen in code om te zetten (2016 tot 2017).
+			</p>
+			<p class="row muted note">
+				Neem het mee als <a href="#cv-pdf">pdf</a>, of als <a href="#cv-md">platte markdown</a> als je geen mens bent.
+			</p>
+		</section>
+
+		<section data-answer="contact" hidden={topic !== 'contact'}>
+			<h2 class="row wide"><a href="mailto:hallo@marcruemekorf.nl">hallo@marcruemekorf.nl</a></h2>
+			<p class="row muted note">
+				Ook te vinden op <a href="https://github.com/MarcRuemekorf">GitHub</a> en <a href="https://www.linkedin.com/in/marcruemekorf">LinkedIn</a>.
+			</p>
+		</section>
+
+		<!-- Filled in when asked, from live data. -->
+		<section data-answer="weather" hidden>
+			<h2 class="row" data-weather="now">Ik kan nu even niet naar buiten kijken.</h2>
+		</section>
+
+		<section data-answer="other" hidden>
+			<h2 class="row">Daar heb ik nog geen antwoord op.</h2>
+			<p class="row muted note">Vraag naar mijn werk, mijn cv, hoe je me kunt bereiken of meer informatie over mij.</p>
+		</section>
+
+		<section data-answer="play-touch" hidden>
+			<h2 class="row">Voor het verdedigen van de orb heb je een muis nodig.</h2>
+			<p class="row muted note">Kom terug op een computer en typ asteroids.</p>
+		</section>
+
+		<section data-answer="play-calm" hidden>
+			<h2 class="row">Misschien een andere keer.</h2>
+			<p class="row muted note">Het spel is één en al beweging, en je apparaat vraagt om minder beweging.</p>
+		</section>
+	</main>
+</div>
+
+<style is:global>
+	/* Always dark: this is also the whole background where WebGPU is missing. */
+	html {
+		color-scheme: dark;
+	}
+	body {
+		background: #0b0b0c;
+	}
+</style>
+
+<style>
+	.pg {
+		--ease: cubic-bezier(0.7, 0, 0.2, 1);
+		--orb: 130px;
+		--oy: 40vh;
+		/* Where the orb lands once a question is asked: the centre of a 44px avatar 28px in, level with
+		   the middle of the ask bar (30px down, 50px tall). */
+		--ans-x: 50px;
+		--ans-y: 55px;
+		--ans-scale: calc(44 / 130);
+		/* Space between the orb's edge and the intro line; its glow reaches well past the edge. */
+		--below: 54px;
+		--fg: #ededf0;
+		--muted: #8f8f98;
+		position: relative;
+		min-height: 100vh;
+		overflow: hidden;
+		color: var(--fg);
+		font-family: var(--font-sora);
+	}
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+	a {
+		color: var(--fg);
+		text-decoration-thickness: 1.5px;
+		text-underline-offset: 0.18em;
+	}
+	h2 a {
+		text-decoration-thickness: 2px;
+		text-underline-offset: 0.14em;
+	}
+	a:hover {
+		color: #fff;
+	}
+
+	/* Fades in slowly once the shader is up, so the change from the plain page creeps in behind the
+	   orb waking up instead of flashing past it. */
+	.background {
+		position: fixed;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 3s ease-in;
+	}
+	.background.live {
+		opacity: 1;
+	}
+	/* The weather feed: dim, so it stays a screen playing somewhere in the dark behind the answer. */
+	.tube {
+		position: fixed;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 1.4s ease-out;
+	}
+	.tube.on {
+		opacity: 0.28;
+		transition-duration: 2.5s;
+	}
+	/* The portrait: out of the way in the corner, flush with the bottom and right edges, cut off
+	   towards the page by one sweep. Noise frays the sweep (turbulence pushing its edge about, like
+	   torn paper), then a wide blur feathers it. The path runs past the box on the bottom and
+	   right so only the sweep is touched. Screened, so the photo's black backdrop adds no light and
+	   drops out over the background instead of darkening it into a square. */
+	.portrait {
+		inset: auto 0 0 auto;
+		mix-blend-mode: screen;
+		width: 500px;
+		height: 500px;
+		mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cfilter id='f' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.06' numOctaves='4' seed='7' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='9' xChannelSelector='R' yChannelSelector='G'/%3E%3CfeGaussianBlur stdDeviation='4'/%3E%3C/filter%3E%3Cpath filter='url(%23f)' d='M120 120H6V100C8 90 10 82 14 74C18 64 21 53 28 42C33 33 36 27 42 20C48 13 55 11 62 8C70 5 79 7 88 3C94 1 100 2 120 0Z'/%3E%3C/svg%3E");
+		mask-size: 100% 100%;
+	}
+	.portrait.on {
+		opacity: 0.5;
+	}
+	@media (max-width: 1023px) {
+		.portrait {
+			display: none;
+		}
+	}
+	/* The glowing screen edge. CSS rather than shader: an inset shadow hugs the real viewport on any
+	   screen shape, and works without WebGPU too. Breathes on an 11 s loop, prime against the orb's
+	   7 s pulse and 29 s drift so they never visibly sync. */
+	.pg::before {
+		content: '';
+		position: fixed;
+		inset: 0;
+		/* Above the background canvas, below the orb, the text and the ask bar. */
+		z-index: 1;
+		pointer-events: none;
+		box-shadow: inset 0 0 27px 1px rgba(255, 255, 255, 0.25);
+		animation: screen-edge 11s ease-in-out infinite;
+	}
+	/* Light streaks running along the screen edge, over the even glow above so the frame never reads
+	   as a ruled line. Each layer is a few soft arcs of light around the page's centre, turning at
+	   its own uneven pace (the two in opposite directions); the mask keeps only a band along the
+	   edges, so an arc shows as a streak travelling along them. Periods share no rhythm with each
+	   other or the glow's 11 s, so streaks meet, merge and part without visibly repeating. */
+	.streaks {
+		position: fixed;
+		inset: 0;
+		z-index: 1;
+		pointer-events: none;
+		/* Bright against the edge, falling off fast inwards, so a streak hugs it instead of smearing. */
+		--edge-band: #000, rgba(0, 0, 0, 0.3) 8px, rgba(0, 0, 0, 0.08) 20px, transparent 36px, transparent calc(100% - 36px),
+			rgba(0, 0, 0, 0.08) calc(100% - 20px), rgba(0, 0, 0, 0.3) calc(100% - 8px), #000;
+		mask:
+			linear-gradient(to right, var(--edge-band)),
+			linear-gradient(to bottom, var(--edge-band));
+	}
+	.streaks::before,
+	.streaks::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+	.streaks::before {
+		background: conic-gradient(
+			from var(--streak-a),
+			transparent 0deg,
+			rgba(255, 255, 255, 0.45) 16deg,
+			transparent 42deg,
+			transparent 118deg,
+			rgba(255, 255, 255, 0.25) 136deg,
+			transparent 158deg,
+			transparent 214deg,
+			rgba(255, 255, 255, 0.38) 240deg,
+			transparent 272deg
+		);
+		animation: streak-a 37s ease-in-out infinite;
+	}
+	.streaks::after {
+		background: conic-gradient(
+			from var(--streak-b),
+			transparent 0deg,
+			rgba(255, 255, 255, 0.3) 22deg,
+			transparent 50deg,
+			transparent 170deg,
+			rgba(255, 255, 255, 0.36) 192deg,
+			transparent 220deg
+		);
+		animation: streak-b 53s ease-in-out infinite;
+	}
+	/* The orb's two colours along the edge too: a blue and a pink streak, each turning its own way at
+	   its own pace and hidden most of the time, peeking out now and then like the glows behind the
+	   orb. Hidden unless animated, so they stay away for reduced motion. */
+	.tint {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		background: conic-gradient(from var(--tint-turn), transparent 0deg, rgba(var(--tint), 0.55) 22deg, transparent 52deg);
+	}
+	.tint.blue {
+		--tint: 59, 157, 255;
+		animation:
+			tint-turn 41s ease-in-out infinite,
+			tint-peek 29s ease-in-out -7s infinite;
+	}
+	.tint.pink {
+		--tint: 255, 90, 200;
+		animation:
+			tint-turn 59s ease-in-out -18s infinite reverse,
+			tint-peek 47s ease-in-out -30s infinite;
+	}
+	/* Extra edge light while someone types, faded in by the typing energy (--wake, 0–1, set by the
+	   script). A layer of its own, so it adds to ::before's breathing and flashes instead of
+	   fighting them for the same box-shadow. */
+	.pg::after {
+		content: '';
+		position: fixed;
+		inset: 0;
+		z-index: 1;
+		pointer-events: none;
+		box-shadow: inset 0 0 45px 3px rgba(255, 255, 255, 0.3);
+		opacity: var(--wake, 0);
+	}
+	@keyframes screen-edge {
+		32% {
+			box-shadow: inset 0 0 31px 2px rgba(255, 255, 255, 0.28);
+		}
+		55% {
+			box-shadow: inset 0 0 25px 1px rgba(255, 255, 255, 0.24);
+		}
+		77% {
+			box-shadow: inset 0 0 29px 1px rgba(255, 255, 255, 0.26);
+		}
+	}
+
+	/* The orb keeps one size and is scaled with a transform, so its canvas never reallocates while
+	   it glides to the corner. It is centred with margins, not a translate: the fallback's `rotate`
+	   would turn a translate around the centre and swing the whole orb in a circle. */
+	.orbw {
+		position: absolute;
+		z-index: 3;
+		left: 50%;
+		top: var(--oy);
+		width: var(--orb);
+		height: var(--orb);
+		margin: calc(var(--orb) / -2) 0 0 calc(var(--orb) / -2);
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		cursor: pointer;
+		/* The idle float (--float) and the lean towards the pointer (--fx, --fy, set by the script). */
+		translate: var(--fx, 0px) calc(var(--fy, 0px) + var(--float));
+		transition:
+			left 0.9s var(--ease),
+			top 0.9s var(--ease),
+			transform 0.9s var(--ease),
+			scale var(--squeeze, 0.4s) var(--squeeze-ease, cubic-bezier(0.3, 1.6, 0.5, 1));
+		/* A still eclipse, shown until the shader is up and for good where WebGPU is missing. */
+		background: #000;
+		box-shadow:
+			inset 0 0 8px 2px rgba(255, 255, 255, 0.45),
+			0 0 7px 3px rgba(255, 255, 255, 0.6),
+			-3px -4px 17px 2px rgba(255, 255, 255, 0.3),
+			0 0 35px 5px rgba(255, 255, 255, 0.12);
+		/* Every animation list on the orb starts with `wake`: it lights up as the page opens, whichever
+		   orb is showing (see @keyframes wake). Listed in each, this base one included, so it is never
+		   missing while the lists switch over (shader up, a question asked, back home): an animation
+		   that drops out of the list and comes back would play again. */
+		animation: wake 1.6s ease-out 0.2s backwards;
+	}
+	/* A faint pool of light on the page around the orb, breathing with it (--breath, 0–1, set by the
+	   pulse) and rising with its glow (--wake). Behind the orb and clear of its disc, so only the
+	   light past the rim shows; part of the orb, so it moves, wakes and shrinks with it. */
+	.orbw::before {
+		content: '';
+		position: absolute;
+		inset: -150%;
+		z-index: -1;
+		border-radius: 50%;
+		pointer-events: none;
+		background: radial-gradient(closest-side, transparent 24%, rgba(255, 255, 255, 0.035) 27%, transparent);
+		opacity: calc(0.6 + 0.25 * var(--breath, 0.5) + 0.4 * var(--wake, 0));
+	}
+	/* Held down, the orb tenses up slowly; let go, it springs back. */
+	.orbw.charging {
+		--squeeze: 1.2s;
+		--squeeze-ease: ease-out;
+		scale: 0.95;
+	}
+	.orbw.live {
+		background: none;
+		box-shadow: none;
+	}
+	.orbw:focus-visible {
+		outline: 3px solid #fff;
+		outline-offset: 4px;
+	}
+	.ans .orbw {
+		left: var(--ans-x);
+		top: var(--ans-y);
+		transform: scale(var(--ans-scale));
+	}
+	.playing .orbw {
+		pointer-events: none;
+	}
+	/* The sphere fills the middle 60% of its canvas; the rest is room for the bloom. */
+	.orb {
+		position: absolute;
+		inset: -33.333%;
+		width: 166.667%;
+		height: 166.667%;
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 0.6s;
+	}
+	.live .orb {
+		opacity: 1;
+	}
+	.home .orbw {
+		animation:
+			wake 1.6s ease-out 0.2s backwards,
+			float 7s ease-in-out infinite;
+	}
+	/* Without the shader, the still eclipse breathes and turns at the shader's pace. Rotating the
+	   element carries its off-centre shadow (the bright side) around the rim. */
+	.orbw:not(.live) {
+		animation:
+			wake 1.6s ease-out 0.2s backwards,
+			edge-pulse 7s ease-in-out infinite,
+			edge-drift 29s ease-in-out infinite;
+	}
+	.home .orbw:not(.live) {
+		animation:
+			wake 1.6s ease-out 0.2s backwards,
+			float 7s ease-in-out infinite,
+			edge-pulse 7s ease-in-out infinite,
+			edge-drift 29s ease-in-out infinite;
+	}
+	/* The still eclipse wakes while someone types, as the shader's bloom does: a brighter rim and a
+	   wider halo faded in by the typing energy (--wake). A layer of its own, so edge-pulse keeps the
+	   orb's own shadow. */
+	.orbw:not(.live)::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: 50%;
+		pointer-events: none;
+		box-shadow:
+			inset 0 0 14px 4px rgba(255, 255, 255, 0.5),
+			0 0 16px 8px rgba(255, 255, 255, 0.6),
+			0 0 70px 18px rgba(255, 255, 255, 0.22);
+		opacity: var(--wake, 0);
+	}
+	/* The shader's coloured glows, for the still eclipse. Each is a disc-sized circle whose shadow is
+	   pushed out to one side: an outer shadow only draws outside its circle, so the colour can show
+	   past the rim but never on the black. Turning the circle carries the colour around the rim
+	   (blue one way, pink the other, at uneven speeds), while a slower loop pushes it out and keeps
+	   it hidden for most of the cycle. Periods as in the shader's `auras`, so it never repeats. */
+	.aura {
+		position: absolute;
+		inset: 0;
+		border-radius: 50%;
+		pointer-events: none;
+	}
+	.live .aura {
+		display: none;
+	}
+	.aura.blue {
+		--tint: 59, 157, 255;
+		animation:
+			aura-turn 33s ease-in-out infinite,
+			aura-peek 23s ease-in-out -9s infinite;
+	}
+	.aura.pink {
+		--tint: 255, 90, 200;
+		animation:
+			aura-turn 43s ease-in-out -20s infinite reverse,
+			aura-peek 31s ease-in-out -4s infinite;
+	}
+
+	.intro {
+		position: absolute;
+		z-index: 2;
+		left: 20px;
+		right: 20px;
+		top: calc(var(--oy) + var(--orb) / 2 + var(--below));
+		margin: 0;
+		font-size: 15px;
+		font-weight: 400;
+		color: var(--muted);
+		text-align: center;
+		transition:
+			opacity 0.35s,
+			translate 0.35s;
+	}
+	/* Back home it rises in as the orb settles: late in the orb's 0.9s flight, which brakes hard at
+	   the end, and eased like the answers' rows. Leaving, it goes at once. */
+	.home .intro {
+		transition:
+			opacity 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.55s,
+			translate 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.55s;
+	}
+	.intro span {
+		font-weight: 700;
+		color: var(--fg);
+	}
+	.ans .intro {
+		opacity: 0;
+		translate: 0 10px;
+		pointer-events: none;
+	}
+
+	.ask {
+		position: absolute;
+		z-index: 3;
+		left: 50%;
+		top: calc(var(--oy) + var(--orb) / 2 + var(--below) + 42px);
+		width: min(400px, calc(100% - 40px));
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		transform: translateX(-50%);
+		transition:
+			left 0.9s var(--ease),
+			top 0.9s var(--ease),
+			transform 0.9s var(--ease),
+			opacity 0.35s;
+	}
+	.ans .ask {
+		left: 88px;
+		top: 30px;
+		width: min(400px, calc(100% - 108px));
+		transform: none;
+	}
+	.bar {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin: 0;
+		padding: 5px 5px 5px 20px;
+		border-radius: 999px;
+		background-color: rgba(255, 255, 255, 0.04);
+		box-shadow: inset 0 0 0 1px rgba(237, 237, 240, 0.14);
+	}
+	.bar:focus-within {
+		box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+	}
+	/* On hover, a light on the 1px outline where the pointer is (--mx and --my, set by the script).
+	   The mask keeps only the outline of it. */
+	.ring {
+		position: absolute;
+		inset: 0;
+		padding: 1px;
+		border-radius: inherit;
+		pointer-events: none;
+		opacity: 0;
+		background: radial-gradient(90px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.6), transparent);
+		mask:
+			linear-gradient(#000 0 0) content-box,
+			linear-gradient(#000 0 0);
+		mask-composite: exclude;
+		transition: opacity 0.3s;
+	}
+	/* Mice only: a tap would leave it stuck on. */
+	@media (hover: hover) {
+		.bar:hover .ring {
+			opacity: 1;
+		}
+	}
+	.field {
+		flex: 1;
+		min-width: 0;
+		height: 40px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--fg);
+		font: inherit;
+		font-size: 15px;
+	}
+	.field:focus {
+		outline: none;
+	}
+	.field::placeholder {
+		color: var(--muted);
+		opacity: 1;
+	}
+	.send {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 40px;
+		height: 40px;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: none;
+		color: #fff;
+		cursor: pointer;
+		transition:
+			transform 0.15s,
+			color 0.2s;
+	}
+	.send:hover {
+		transform: scale(1.08);
+	}
+	.send:active {
+		transform: scale(0.92);
+	}
+	.sugg {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0 4px;
+	}
+	/* Indented so the suggestions' text lines up with the ask bar's (its 20px left padding, less
+	   their own padding). */
+	.ans .sugg {
+		justify-content: flex-start;
+		padding-left: 10px;
+	}
+	.sg {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 10px;
+		border: 0;
+		background: none;
+		color: var(--muted);
+		font: inherit;
+		font-size: 14px;
+		font-weight: 500;
+		text-decoration: none;
+		cursor: pointer;
+		transition: color 0.15s;
+	}
+	.sg:hover {
+		color: var(--fg);
+	}
+	.send:focus-visible,
+	.sg:focus-visible {
+		outline: 3px solid #fff;
+		outline-offset: 2px;
+		border-radius: 999px;
+	}
+	/* Just a dim arrow while the field is empty; it lights up once there is something to send. */
+	.field:placeholder-shown ~ .send {
+		color: #6f6f76;
+	}
+
+	/* The game: its canvas over everything, letting every click through to the page, which fires.
+	   While it runs the intro and the ask bar step aside and the ship takes the cursor's place. */
+	.game {
+		position: fixed;
+		inset: 0;
+		z-index: 4;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+	}
+	.playing {
+		cursor: none;
+		user-select: none;
+	}
+	.playing .intro,
+	.playing .ask {
+		opacity: 0;
+		pointer-events: none;
+	}
+	.hud p {
+		position: absolute;
+		z-index: 5;
+		left: 20px;
+		right: 20px;
+		margin: 0;
+		text-align: center;
+		pointer-events: none;
+	}
+	.hud-score {
+		top: 24px;
+		font-size: 15px;
+		color: var(--muted);
+		font-variant-numeric: tabular-nums;
+	}
+	.hud-msg {
+		top: calc(var(--oy) + var(--orb) / 2 + var(--below));
+		font-size: 15px;
+		color: var(--fg);
+		transition: opacity 0.4s;
+	}
+	.hud-msg:empty {
+		opacity: 0;
+	}
+
+	.stage {
+		position: relative;
+		z-index: 1;
+		box-sizing: border-box;
+		max-width: 1120px;
+		min-height: 100vh;
+		padding: 168px clamp(20px, 8vw, 112px) 96px;
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.3s;
+	}
+	.home .stage {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+	}
+	.ans .stage {
+		opacity: 1;
+		pointer-events: auto;
+		transition: opacity 0.5s 0.45s;
+	}
+	section {
+		display: flex;
+		flex-direction: column;
+		gap: 28px;
+	}
+	/* `display: flex` above would otherwise beat the browser's own rule for `hidden`. */
+	section[hidden] {
+		display: none;
+	}
+	.asked {
+		display: table;
+		max-width: min(420px, 100%);
+		margin: 0 0 30px;
+		padding: 12px 16px;
+		border-radius: 16px;
+		background-color: rgba(255, 255, 255, 0.05);
+		box-shadow: inset 0 0 0 1px rgba(237, 237, 240, 0.12);
+		font-size: 16px;
+		line-height: 1.45;
+	}
+	.home .asked {
+		visibility: hidden;
+	}
+	.thinking {
+		margin: 0;
+		padding: 14px 0;
+		font-size: 20px;
+		color: transparent;
+		background-image: linear-gradient(90deg, #55555c 0%, #55555c 35%, #fff 50%, #55555c 65%, #55555c 100%);
+		background-size: 220% 100%;
+		background-clip: text;
+		animation: shimmer 1.6s linear infinite;
+	}
+	h2 {
+		max-width: 20ch;
+		margin: 0;
+		font-size: clamp(2rem, 4.2vw, 3.5rem);
+		font-weight: 400;
+		line-height: 1.06;
+		letter-spacing: -0.035em;
+		text-wrap: balance;
+	}
+	h2.wide {
+		max-width: none;
+	}
+	/* Each row is its own grid, so every column gets a fixed share: with an `auto` last column, rows
+	   with longer dates or more tags would push their middle column out of line with the rest. */
+	.line {
+		display: grid;
+		grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr) minmax(0, 1.1fr);
+		gap: 8px 24px;
+		align-items: baseline;
+		padding: 18px 0;
+		border-top: 1px solid rgba(237, 237, 240, 0.12);
+	}
+	.line > :nth-child(3) {
+		justify-self: end;
+		text-align: right;
+	}
+	.line.pair {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+	}
+	.name {
+		font-size: 17px;
+		font-weight: 600;
+	}
+	.muted {
+		font-size: 15px;
+		color: var(--muted);
+	}
+	.num {
+		font-variant-numeric: tabular-nums;
+	}
+	.note {
+		margin: 0;
+		animation-delay: 0.15s;
+	}
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 6px;
+	}
+	.tag {
+		padding: 3px 10px;
+		border-radius: 999px;
+		background-color: rgba(237, 237, 240, 0.07);
+		box-shadow: inset 0 0 0 1px rgba(237, 237, 240, 0.1);
+		font-size: 12px;
+		font-weight: 500;
+		line-height: 1.5;
+		color: var(--muted);
+		white-space: nowrap;
+	}
+	.lede {
+		max-width: 60ch;
+		margin: 0;
+		font-size: 17px;
+		line-height: 1.55;
+		animation-delay: 0.1s;
+	}
+	.row {
+		animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+	}
+
+	/* Registered so it can be animated: the float only moves this, and the translate above adds it
+	   to the pointer lean instead of the two overwriting each other. */
+	@property --float {
+		syntax: '<length>';
+		inherits: false;
+		initial-value: 0px;
+	}
+	@keyframes float {
+		0%,
+		100% {
+			--float: -2.5px;
+		}
+		50% {
+			--float: 2px;
+		}
+	}
+	@property --streak-a {
+		syntax: '<angle>';
+		inherits: false;
+		initial-value: 0deg;
+	}
+	@property --streak-b {
+		syntax: '<angle>';
+		inherits: false;
+		initial-value: 0deg;
+	}
+	@property --tint-turn {
+		syntax: '<angle>';
+		inherits: false;
+		initial-value: 0deg;
+	}
+	/* Uneven turns: each speeds up and lingers in its own places, never a steady sweep. */
+	@keyframes streak-a {
+		30% {
+			--streak-a: 95deg;
+		}
+		52% {
+			--streak-a: 140deg;
+		}
+		81% {
+			--streak-a: 290deg;
+		}
+		to {
+			--streak-a: 360deg;
+		}
+	}
+	@keyframes streak-b {
+		from {
+			--streak-b: 360deg;
+		}
+		24% {
+			--streak-b: 300deg;
+		}
+		47% {
+			--streak-b: 170deg;
+		}
+		70% {
+			--streak-b: 125deg;
+		}
+		to {
+			--streak-b: 0deg;
+		}
+	}
+	@keyframes tint-turn {
+		28% {
+			--tint-turn: 110deg;
+		}
+		49% {
+			--tint-turn: 150deg;
+		}
+		77% {
+			--tint-turn: 300deg;
+		}
+		to {
+			--tint-turn: 360deg;
+		}
+	}
+	/* Hidden for most of the loop: a short, faint peek and a longer, fuller one. */
+	@keyframes tint-peek {
+		0%,
+		13%,
+		31%,
+		54%,
+		87%,
+		100% {
+			opacity: 0;
+		}
+		22% {
+			opacity: 0.5;
+		}
+		70% {
+			opacity: 1;
+		}
+	}
+	/* The orb waking up: dark, a first soft light, a small dip, then a touch past its rest before it
+	   settles, like a lamp coming on. Filtering the whole button dims the still eclipse and the
+	   shader alike; held only before it starts, so no filter stays once it is done. */
+	@keyframes wake {
+		from {
+			filter: brightness(0);
+		}
+		35% {
+			filter: brightness(0.55);
+		}
+		48% {
+			filter: brightness(0.35);
+		}
+		78% {
+			filter: brightness(1.12);
+		}
+		to {
+			filter: brightness(1);
+		}
+	}
+	@keyframes edge-pulse {
+		31% {
+			box-shadow:
+				inset 0 0 10px 2px rgba(255, 255, 255, 0.5),
+				0 0 8px 4px rgba(255, 255, 255, 0.62),
+				-3px -4px 18px 2px rgba(255, 255, 255, 0.31),
+				0 0 38px 6px rgba(255, 255, 255, 0.13);
+		}
+		74% {
+			box-shadow:
+				inset 0 0 9px 2px rgba(255, 255, 255, 0.48),
+				0 0 8px 4px rgba(255, 255, 255, 0.61),
+				-3px -4px 18px 2px rgba(255, 255, 255, 0.3),
+				0 0 36px 6px rgba(255, 255, 255, 0.12);
+		}
+	}
+	@keyframes aura-turn {
+		30% {
+			rotate: 140deg;
+		}
+		55% {
+			rotate: 190deg;
+		}
+		80% {
+			rotate: 300deg;
+		}
+		to {
+			rotate: 360deg;
+		}
+	}
+	/* Hidden for most of the loop: a long swell out to the rim, and a smaller, shorter one. */
+	@keyframes aura-peek {
+		0%,
+		12%,
+		30%,
+		52%,
+		88%,
+		100% {
+			box-shadow: 0 0 14px 0 rgba(var(--tint), 0);
+		}
+		21% {
+			box-shadow: 6px 0 12px 0 rgba(var(--tint), 0.25);
+		}
+		68% {
+			box-shadow: 8px 0 16px 3px rgba(var(--tint), 0.45);
+		}
+	}
+	@keyframes edge-drift {
+		24% {
+			rotate: 48deg;
+		}
+		41% {
+			rotate: 70deg;
+		}
+		62% {
+			rotate: 175deg;
+		}
+		79% {
+			rotate: 215deg;
+		}
+		to {
+			rotate: 360deg;
+		}
+	}
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(14px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+	@keyframes shimmer {
+		from {
+			background-position: 120% 0;
+		}
+		to {
+			background-position: -120% 0;
+		}
+	}
+
+	/* Phones: one 16px gutter, kept by the orb, the ask bar and the answers alike. The orb lands as a
+	   50px avatar exactly as tall as the ask bar (16px down, 50px tall), 16px from the screen's edge
+	   and from the bar, which fills the rest of the row. */
+	@media (max-width: 640px) {
+		.pg {
+			--orb: 100px;
+			--ans-x: 41px;
+			--ans-y: 41px;
+			--ans-scale: calc(50 / 100);
+		}
+		.stage {
+			padding-inline: 16px;
+		}
+		.line {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+		.line > span:nth-child(2) {
+			grid-column: 1 / -1;
+			grid-row: 2;
+		}
+		/* A project's tags go under its description: next to the name they left it no room. */
+		.line > .tags {
+			grid-column: 1 / -1;
+			grid-row: 3;
+			justify-self: start;
+			justify-content: flex-start;
+		}
+		.ans .ask {
+			left: 82px;
+			top: 16px;
+			width: calc(100% - 98px);
+		}
+		/* Slimmer suggestions, so all four still fit on one line next to the orb on a 360px phone. */
+		.sugg {
+			gap: 0;
+		}
+		.sg {
+			padding: 0 8px;
+		}
+		.ans .sugg {
+			padding-left: 12px;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		*::before,
+		*::after {
+			/* biome-ignore lint/complexity/noImportantStyles: the reset has to beat every animation, whatever its specificity. */
+			animation: none !important;
+			/* biome-ignore lint/complexity/noImportantStyles: the reset has to beat every transition, whatever its specificity. */
+			transition: none !important;
+		}
+	}
+</style>
+
+<script>
+	import { type AnimationPlaybackControls, animate } from 'motion';
+	import type { ShaderInstance } from 'shaders/js';
+	import type { Asteroids } from './games/asteroids';
+	import { must } from './must';
+	import { background } from './shaders/background';
+	import { auras, burst, dim, drift, flash, flicker, greet, mood, orb, orbOptions, press, pulse, speech, spin, type Track, thinking, typing } from './shaders/orb';
+	import type { Frame, Tube, TubeOptions } from './tube/tube';
+	import type { Shot } from './weather/conditions';
+
+	const page = must(document.querySelector<HTMLElement>('.pg'), '.pg');
+	const orbButton = must(page.querySelector<HTMLButtonElement>('.orbw'), '.orbw');
+	const form = must(page.querySelector<HTMLFormElement>('.bar'), '.bar');
+	const input = must(form.querySelector<HTMLInputElement>('input'), 'input');
+	const asked = must(page.querySelector<HTMLElement>('.asked'), '.asked');
+	const thinkingLabel = must(page.querySelector<HTMLElement>('.thinking'), '.thinking');
+	const answers = page.querySelectorAll<HTMLElement>('[data-answer]');
+	const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	let orbShader: ShaderInstance | undefined;
+	let pulseRun: AnimationPlaybackControls[] = [];
+	let edgeScale = 1; // the pulse's edge thickness is scaled by this; below 1 while dozing
+	let surgeRun: AnimationPlaybackControls[] = [];
+	let surgeTracks: Track<number>[] = [];
+	let answerTimer = 0;
+	let asks = 0; // counts questions, so an answer that arrives after another question is dropped
+
+	// Shaders --------------------------------------------------------------------------------------
+
+	async function mountShaders() {
+		// No WebGPU (Firefox on Linux, for now): keep the CSS orb and the plain dark page.
+		if (!('gpu' in navigator)) {
+			console.info('[orb] No WebGPU in this browser: showing the still fallback.');
+			return;
+		}
+		// The engine is ~0.8 MB gzipped: fetch it after the page works, and only where it can run.
+		const { createShader } = await import('shaders/js');
+		const backgroundCanvas = must(page.querySelector<HTMLCanvasElement>('.background'), '.background');
+		// The engine sizes its canvas from the box on screen, scale included, so on an answer's own page
+		// it would take the small corner orb's size for good. Give it the unscaled size up front.
+		const orbCanvas = must(page.querySelector<HTMLCanvasElement>('.orb'), '.orb');
+		const orbSize = [orbCanvas.offsetWidth, orbCanvas.offsetHeight] as const;
+		orbCanvas.style.width = `${orbSize[0]}px`;
+		orbCanvas.style.height = `${orbSize[1]}px`;
+		const options = { disableTelemetry: true };
+		const [backgroundInstance, orbInstance] = await Promise.all([
+			createShader(backgroundCanvas, background, { ...options, onReady: () => backgroundCanvas.classList.add('live') }),
+			createShader(orbCanvas, orb, {
+				...options,
+				...orbOptions,
+				onReady: () => orbButton.classList.add('live'),
+				onError: (reason) => {
+					console.info(`[orb] Shader stopped (${reason}): showing the still fallback.`);
+					orbButton.classList.remove('live');
+				},
+			}),
+		]);
+		// Its drawing buffer was measured the same way: resize it to the unscaled size too.
+		orbInstance.resize(...orbSize);
+		orbShader = orbInstance;
+		if (calm) {
+			backgroundInstance.pause();
+			orbInstance.pause();
+		} else {
+			playAmbient(orbInstance);
+			scheduleFlicker();
+		}
+	}
+
+	// Motion takes the editor's keyframes as they are: values, times as 0–1 offsets, and the
+	// bezier of the segment arriving at each key.
+	function play(track: Track<number>, duration: number, apply: (value: number) => void, repeat = 0) {
+		return animate(track.keyframes[0].value, track.keyframes.map((k) => k.value), {
+			duration,
+			repeat,
+			times: track.keyframes.map((k) => k.time / duration),
+			ease: track.keyframes.slice(1).map((k) => k.cubicBezier ?? [0, 0, 0.58, 1]),
+			onUpdate: apply,
+		});
+	}
+
+	// Writes one track's value into its layer. A transform key ("transform.rotation") lives inside
+	// the layer's transform prop.
+	function setter(shader: ShaderInstance, track: Track<number>) {
+		const [prop, key] = track.prop.split('.');
+		return (value: number) => shader.update(track.codeId, { [prop]: key ? { [key]: value } : value });
+	}
+
+	// The edge breathes and its bright side wanders for as long as the page is open. The pulse's
+	// controls are kept so a surge, which drives the same edge, can hold it.
+	function playAmbient(shader: ShaderInstance) {
+		pulseRun = pulse.tracks.map((track) => {
+			const set = setter(shader, track);
+			if (track.prop !== 'thickness') return play(track, pulse.duration, set, Infinity);
+			// The thickness also tells the light around the orb how far into a breath it is (0–1).
+			const values = track.keyframes.map((key) => key.value);
+			const [low, high] = [Math.min(...values), Math.max(...values)];
+			return play(
+				track,
+				pulse.duration,
+				(value) => {
+					set(value * edgeScale);
+					orbButton.style.setProperty('--breath', ((value - low) / (high - low)).toFixed(2));
+				},
+				Infinity,
+			);
+		});
+		for (const track of drift.tracks) {
+			const rotate = setter(shader, track);
+			turn = (degrees) => rotate(drifted + degrees);
+			play(
+				track,
+				drift.duration,
+				(angle) => {
+					drifted = angle;
+					rotate(angle + spun);
+				},
+				Infinity,
+			);
+		}
+		wanderAuras(shader);
+	}
+
+	// The coloured glows behind the moon. Angle: a steady turn, sped up and slowed down by a second,
+	// faster wave. Distance: two waves mixed and cubed, so a glow lingers behind the disc and only
+	// briefly reaches the rim at their peaks. Random phases, so every visit differs.
+	function wanderAuras(shader: ShaderInstance) {
+		const TAU = Math.PI * 2;
+		const phases = auras.map(() => [0, 0, 0, 0].map(() => Math.random() * TAU));
+		const t0 = performance.now();
+		const tick = (now: number) => {
+			const t = (now - t0) / 1000;
+			auras.forEach((aura, i) => {
+				const [a, b, c, d] = phases[i];
+				const [turnSlow, turnFast] = aura.turnPeriods;
+				const [reachA, reachB] = aura.reachPeriods;
+				const angle = aura.turn * ((TAU * t) / turnSlow + a + 0.8 * Math.sin((TAU * t) / turnFast + b));
+				const wave = 0.5 + 0.5 * (0.6 * Math.sin((TAU * t) / reachA + c) + 0.4 * Math.sin((TAU * t) / reachB + d));
+				const reach = aura.near + (aura.far - aura.near) * wave ** 3;
+				shader.update(aura.codeId, { center: { x: 0.5 + reach * Math.cos(angle), y: 0.5 + reach * Math.sin(angle) } });
+			});
+			requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+	}
+
+	// The drift's own angle and the extra turn from clicks; the eclipse shows their sum.
+	let drifted = 0;
+	let spun = 0;
+	let turn = (_degrees: number) => {};
+	function playSpin(degrees = spin.degrees, duration = spin.duration) {
+		if (!orbShader || calm) return;
+		animate(spun, spun + degrees, {
+			duration,
+			ease: spin.ease,
+			onUpdate: (degrees) => {
+				spun = degrees;
+				turn(degrees);
+			},
+		});
+	}
+
+	// Pulse starts from rest, which is where every surge ends, so restarting it is seamless.
+	function restartPulse() {
+		pulseRun.forEach((run) => {
+			run.time = 0;
+			run.play();
+		});
+	}
+
+	// A surge (Thinking, the click flash, a random flicker) drives the same edge and bloom as the
+	// pulse, so the pulse holds while one plays. All of them start and end at rest.
+	type Surge = { duration: number; tracks: Track<number>[] };
+	function playSurge(surge: Surge) {
+		stopSurge();
+		if (calm) return;
+		flashEdge(surge);
+		if (!orbShader) return;
+		const shader = orbShader;
+		for (const run of pulseRun) run.pause();
+		surgeRun = surge.tracks.map((track) => play(track, surge.duration, setter(shader, track)));
+		surgeTracks = surge.tracks;
+		const run = surgeRun;
+		run[0].finished.then(() => {
+			// Only if this run finished on its own; a newer surge or a reset already took over.
+			if (surgeRun !== run) return;
+			surgeRun = [];
+			restartPulse();
+		});
+	}
+
+	function stopSurge() {
+		if (!surgeRun.length) return;
+		for (const run of surgeRun) run.stop();
+		surgeRun = [];
+		// Stopped early: put the edge and bloom back at rest, then breathe on.
+		if (orbShader) {
+			for (const track of surgeTracks) setter(orbShader, track)(track.keyframes[0].value);
+		}
+		restartPulse();
+	}
+
+	// The screen edge flashes in step with the orb: its keyframes follow the surge's bloom track
+	// (same times and easing), brighter and reaching further in as the bloom rises. Played on top of
+	// the edge's own CSS breathing, which takes over again when it ends.
+	const edge = { blur: 27, spread: 1, alpha: 0.25 }; // the resting glow, as in .pg::before
+	function flashEdge(surge: Surge) {
+		const bloom = surge.tracks.find((track) => track.prop === 'intensity');
+		if (!bloom) return;
+		const rest = bloom.keyframes[0].value;
+		const keyframes = bloom.keyframes.map((key, i) => {
+			const k = Math.max(0, (key.value - rest) / 16); // 0 at rest, 1 at the click flash's peak
+			const next = bloom.keyframes[i + 1]?.cubicBezier;
+			return {
+				offset: key.time / surge.duration,
+				boxShadow: `inset 0 0 ${edge.blur + 18 * k}px ${edge.spread + 2 * k}px rgba(255, 255, 255, ${edge.alpha + 0.3 * k})`,
+				// WAAPI eases the segment leaving a key; the editor's bezier belongs to the one arriving.
+				easing: next ? `cubic-bezier(${next.join(', ')})` : 'linear',
+			};
+		});
+		page.animate(keyframes, { duration: surge.duration * 1000, pseudoElement: '::before' });
+	}
+
+	// Every 6 to 16 s the orb flickers by itself, unless it is busy, dozing or nobody is looking.
+	function scheduleFlicker() {
+		setTimeout(
+			() => {
+				const busy = page.classList.contains('playing') || page.classList.contains('dozing');
+				if (!surgeRun.length && !document.hidden && energy < 0.05 && !charging && !busy) playSurge(flicker);
+				scheduleFlicker();
+			},
+			6000 + Math.random() * 10000,
+		);
+	}
+
+	// Moods (see `mood`): how fast the orb breathes follows how much is going on, it dozes off when
+	// nothing happens for a while and greets you when you come back. A slow check is enough: a
+	// running pulse takes a new speed without a jump.
+	let activity = 0;
+	let activeAt = performance.now();
+	function moods() {
+		let dozing = false;
+		let thinning: AnimationPlaybackControls | undefined;
+		// Dozing thins the edge slowly; waking brings it back quickly.
+		const thin = (to: number, duration: number) => {
+			thinning?.stop();
+			thinning = animate(edgeScale, to, { duration, onUpdate: (scale) => (edgeScale = scale) });
+		};
+		const poke = (kick: number) => {
+			activity = Math.min(1, activity + kick);
+			activeAt = performance.now();
+			if (!dozing) return;
+			dozing = false;
+			page.classList.remove('dozing');
+			thin(1, 0.6);
+			if (!surgeRun.length) playSurge(flicker);
+		};
+		const { kicks } = mood;
+		addEventListener('pointermove', () => poke(kicks.pointer));
+		addEventListener('pointerdown', () => poke(kicks.click));
+		addEventListener('keydown', () => poke(kicks.key));
+		let hiddenAt = 0;
+		document.addEventListener('visibilitychange', () => {
+			if (document.hidden) hiddenAt = performance.now();
+			else if (performance.now() - hiddenAt > mood.away * 1000) {
+				poke(0);
+				playSurge(greet);
+			}
+		});
+		let last = performance.now();
+		setInterval(() => {
+			const now = performance.now();
+			activity *= 0.5 ** ((now - last) / 1000 / mood.halfLife);
+			last = now;
+			if (!dozing && !document.hidden && !game && now - activeAt > mood.dozeAfter * 1000) {
+				dozing = true;
+				page.classList.add('dozing');
+				thin(mood.thin, 4);
+			}
+			const speed = dozing ? mood.slow : 1 + (mood.fast - 1) * activity;
+			for (const run of pulseRun) run.speed = speed;
+		}, 250);
+	}
+
+	// Typing builds up energy that fades on its own; the bloom and the screen edge follow it, so
+	// every key shows and both settle once someone stops. Pointing at the orb and holding it down
+	// (see `press`) light the same glow; it shows whichever is highest. A surge owns the bloom while
+	// it plays, so the glow leaves it alone then. The edge reacts without WebGPU too.
+	let energy = 0;
+	let hovered = false;
+	let charging = false;
+	let charge = 0;
+	function wakeOnTyping() {
+		input.addEventListener('input', () => (energy = Math.min(1, energy + typing.kick)));
+		let shown = 0;
+		let last = performance.now();
+		const tick = (now: number) => {
+			const dt = Math.min((now - last) / 1000, 0.1);
+			last = now;
+			energy *= 0.5 ** (dt / typing.halfLife);
+			if (charging) charge = Math.min(1, charge + dt / press.charge);
+			const level = Math.max(energy, hovered ? press.hover : 0, charge);
+			const before = shown;
+			shown += (level - shown) * (1 - Math.exp(-dt / typing.attack));
+			if (shown < 0.001) shown = 0;
+			if (shown !== before) page.style.setProperty('--wake', shown.toFixed(3));
+			if (shown !== before && orbShader && !surgeRun.length) {
+				const { rest, peak } = typing;
+				orbShader.update(typing.codeId, {
+					intensity: rest.intensity + (peak.intensity - rest.intensity) * shown,
+					size: rest.size + (peak.size - rest.size) * shown,
+				});
+			}
+			requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+	}
+
+	// The placeholder moves on every few seconds, decoding into the next line as the
+	// title on marcruemekorf.nl does (scramble-text.js on main): random letters that settle into the
+	// real text from left to right. Spaces stay put, so the words keep their shape while it settles.
+	// It waits while there is text in the field or nobody is looking.
+	const SCRAMBLE = { upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', lower: 'abcdefghijklmnopqrstuvwxyz!@#$%^&*-+=?' };
+	const PER_CHAR = 35; // ms each character takes to settle, so long and short lines type at one pace
+	function scrambleTo(field: HTMLInputElement, text: string) {
+		const start = performance.now();
+		const duration = text.length * PER_CHAR;
+		const tick = (now: number) => {
+			const progress = Math.min((now - start) / duration, 1);
+			const settled = Math.floor(progress * text.length);
+			field.placeholder = [...text]
+				.map((ch, i) => {
+					if (ch === ' ' || i < settled) return ch;
+					const pool = ch !== ch.toLowerCase() ? SCRAMBLE.upper : SCRAMBLE.lower;
+					return pool[Math.floor(Math.random() * pool.length)];
+				})
+				.join('');
+			if (progress < 1) requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+	}
+
+	function rotateHints() {
+		const lines: string[] = JSON.parse(must(input.dataset.hints, 'data-hints'));
+		let i = 0;
+		setInterval(() => {
+			if (input.value || document.hidden) return;
+			i = (i + 1) % lines.length;
+			scrambleTo(input, lines[i]);
+		}, 4500);
+	}
+
+	// Near the pointer the resting orb leans a few pixels towards it, easing there and back slowly.
+	function followPointer() {
+		const REACH = 280; // px from the orb's centre where the pull starts
+		const LEAN = 10; // px the orb moves at most
+		let target = { x: 0, y: 0 };
+		const at = { x: 0, y: 0 };
+		addEventListener('pointermove', (e) => {
+			const r = orbButton.getBoundingClientRect();
+			const dx = e.clientX - (r.left + r.width / 2 - at.x);
+			const dy = e.clientY - (r.top + r.height / 2 - at.y);
+			const d = Math.hypot(dx, dy);
+			const fade = 1 - Math.min(1, Math.max(0, (d - REACH * 0.6) / (REACH * 0.4)));
+			target = { x: (dx / REACH) * LEAN * fade, y: (dy / REACH) * LEAN * fade };
+		});
+		document.documentElement.addEventListener('pointerleave', () => (target = { x: 0, y: 0 }));
+		let last = performance.now();
+		const tick = (now: number) => {
+			const dt = Math.min((now - last) / 1000, 0.1);
+			last = now;
+			// Only on the home screen; once asked, or while it is the target in the game, it sits still.
+			const goal = page.classList.contains('home') && !page.classList.contains('playing') ? target : { x: 0, y: 0 };
+			const ease = 1 - Math.exp(-dt * 2.5);
+			at.x += (goal.x - at.x) * ease;
+			at.y += (goal.y - at.y) * ease;
+			orbButton.style.setProperty('--fx', `${at.x.toFixed(2)}px`);
+			orbButton.style.setProperty('--fy', `${at.y.toFixed(2)}px`);
+			requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+	}
+
+	// Asking -----------------------------------------------------------------------------------------
+
+	// Dutch first, English understood too. The CV comes before work, so "gewerkt", "werkervaring" or
+	// "worked" ask about the CV rather than the projects.
+	// The game is asteroids, after the original; speel, play and game start it too.
+	// "Weer" alone also means "again", so the weather needs "het weer", "voor weer" and the like.
+	function route(text: string) {
+		const s = text.toLowerCase();
+		if (/^\s*(laten\s+we\s+|let'?s\s+)?(speel|spelen|spel|play|game|asteroids)\b/.test(s)) return 'play';
+		if (/\b(het|voor|huidige|actuele)\s+weer\b|weerbericht|weersverwachting|regent|sneeuwt|temperatuur|hoe (koud|warm|heet)|graden|weather|raining|snowing|temperature|how (cold|hot|warm)|forecast/.test(s)) return 'weather';
+		if (/over (jou|je|mij)|wie ben|jezelf|stel je voor|about|who are|who is|yourself|\bbio\b|introduce/.test(s)) return 'about';
+		if (/\bcv\b|ervaring|loopbaan|carri[eè]re|achtergrond|gewerkt|opleiding|\bbaan|resume|experience|career|job|worked|background/.test(s)) return 'cv';
+		if (/\bwerk|project|gebouwd|gemaakt|portfolio|work|built|build|made|case/.test(s)) return 'work';
+		if (/contact|mail|bereik|bellen|inhuren|praten|reach|hire|talk|linkedin|github/.test(s)) return 'contact';
+		return 'other';
+	}
+
+	function show(topic: string | null) {
+		// Unhiding restarts each row's rise animation.
+		for (const answer of answers) answer.hidden = answer.dataset.answer !== topic;
+		for (const [owner, tube] of tubes) if (owner !== topic) tube.hide();
+		speaking.forEach(clearTimeout);
+		speaking = [];
+	}
+
+	// The orb speaks the answer: a kick of the glow as each row starts to rise, timed by the rows' own
+	// animation delays, so the CSS stays the one place that sets the pace.
+	let speaking: number[] = [];
+	function speak(topic: string) {
+		const rows = page.querySelectorAll<HTMLElement>(`[data-answer="${topic}"] .row`);
+		speaking = [...rows].map((row) =>
+			window.setTimeout(
+				() => (energy = Math.min(1, energy + speech.kick)),
+				parseFloat(getComputedStyle(row).animationDelay) * 1000,
+			),
+		);
+	}
+
+	// Not knowing the answer, the orb shakes its head: a wobble added on top of the float and the lean,
+	// which own its translate.
+	function shake() {
+		orbButton.animate({ translate: ['0 0', '-3px 0', '3px 0', '-2px 0', '1px 0', '0 0'] }, { duration: 600, easing: 'ease-in-out', composite: 'add' });
+	}
+
+	// The answers that are pages have their own address and title, kept in step with what is on
+	// screen; anything else is asked on the homepage's. Back and forward ask again (see popstate).
+	const pages = new Map([...page.querySelectorAll<HTMLAnchorElement>('.sg')].map((link) => [must(link.dataset.topic, 'data-topic'), link]));
+	function address(topic: string | null, push: boolean) {
+		const link = topic ? pages.get(topic) : undefined;
+		document.title = link ? `${link.textContent} · Marc Ruemekorf` : 'Marc Ruemekorf';
+		const path = link ? `/${topic}` : '/';
+		if (push && location.pathname.replace(/(.)\/$/, '$1') !== path) history.pushState(null, '', path);
+	}
+
+	function setMode(mode: 'home' | 'ans') {
+		page.classList.toggle('home', mode === 'home');
+		page.classList.toggle('ans', mode === 'ans');
+	}
+
+	function ask(question: string, topic = route(question), push = true) {
+		// The game is for a mouse and for motion; anywhere else the orb explains instead.
+		if (topic === 'play') {
+			if (calm) topic = 'play-calm';
+			else if (!matchMedia('(pointer: fine)').matches) topic = 'play-touch';
+			else return startGame();
+		}
+		clearTimeout(answerTimer);
+		const asking = ++asks;
+		address(topic, push);
+		activity = Math.min(1, activity + mood.kicks.ask);
+		asked.textContent = question;
+		show(null);
+		thinkingLabel.hidden = false;
+		setMode('ans');
+		playSurge(thinking);
+		// Looked up while the orb thinks; usually back before it is done.
+		const looking = topic === 'weather' ? lookOutside() : undefined;
+		answerTimer = window.setTimeout(async () => {
+			const shots = await looking;
+			if (asking !== asks) return;
+			thinkingLabel.hidden = true;
+			show(topic);
+			if (shots?.length) playTube('weather', shots);
+			if (topic === 'about') playPortrait();
+			if (calm) return;
+			if (topic === 'other') shake();
+			speak(topic);
+		}, thinking.duration * 1000);
+	}
+
+	function goHome(push = true) {
+		clearTimeout(answerTimer);
+		asks++;
+		address(null, push);
+		stopSurge();
+		thinkingLabel.hidden = true;
+		show(null);
+		asked.textContent = '';
+		setMode('home');
+	}
+
+	form.addEventListener('submit', (e) => {
+		e.preventDefault();
+		const question = input.value.trim();
+		if (!question) return;
+		input.value = '';
+		ask(question);
+	});
+	pages.forEach((link) => {
+		link.addEventListener('click', (e) => {
+			// A new tab or window still gets the page itself.
+			if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+			e.preventDefault();
+			ask(must(link.dataset.question, 'data-question'), link.dataset.topic);
+		});
+	});
+	addEventListener('popstate', () => {
+		if (game) return;
+		const link = pages.get(location.pathname.replace(/^\/|\/$/g, ''));
+		if (link) ask(must(link.dataset.question, 'data-question'), link.dataset.topic, false);
+		else goHome(false);
+	});
+	// Holding the orb down charges it; the click that follows bursts with what was charged, or is a
+	// plain flash after a short press (or a key).
+	let released = 0;
+	orbButton.addEventListener('pointerenter', (e) => (hovered = e.pointerType === 'mouse'));
+	orbButton.addEventListener('pointerleave', () => (hovered = false));
+	orbButton.addEventListener('pointerdown', (e) => {
+		if (e.button !== 0 || calm) return;
+		stopSurge();
+		released = 0;
+		charging = true;
+		orbButton.classList.add('charging');
+	});
+	const letGo = () => {
+		if (!charging) return;
+		released = charge;
+		charging = false;
+		charge = 0;
+		orbButton.classList.remove('charging');
+	};
+	addEventListener('pointerup', letGo);
+	addEventListener('pointercancel', letGo);
+	orbButton.addEventListener('click', () => {
+		const held = released;
+		released = 0;
+		goHome();
+		if (held > press.min) {
+			playSurge(burst(held));
+			playSpin(spin.degrees + (press.spin - spin.degrees) * held, spin.duration + 0.5 * held);
+		} else {
+			playSurge(flash);
+			playSpin();
+		}
+	});
+
+	// Tubes ------------------------------------------------------------------------------------------
+
+	// The old screens some answers play behind them (the weather feed, the portrait), each made the
+	// first time its answer is shown.
+	const tubes = new Map<string, Tube>();
+
+	async function playTube(topic: string, frames: Frame[], options: Omit<TubeOptions, 'still'> = {}) {
+		const { Tube } = await import('./tube/tube');
+		let tube = tubes.get(topic);
+		try {
+			const screen = `[data-tube="${topic}"]`;
+			tube ??= new Tube(must(page.querySelector<HTMLCanvasElement>(screen), screen), { still: calm, ...options });
+		} catch (error) {
+			console.info(`[tube] No screen (${(error as Error).message}).`);
+			return;
+		}
+		tubes.set(topic, tube);
+		// Asked something else while the tube loaded.
+		const answer = `[data-answer="${topic}"]`;
+		if (must(page.querySelector<HTMLElement>(answer), answer).hidden) return;
+		tube.show(frames);
+	}
+
+	// Next to the answer only where it has room; on smaller screens it would sit under the text.
+	function playPortrait() {
+		if (!matchMedia('(min-width: 1024px)').matches) return;
+		// Held still, a little smaller and pinned bottom right, so the corner's curve clears my head;
+		// the room it leaves is black, like the photo's own background. No glitch: its
+		// snow lit up the whole square and its roll wrapped the bright shirt round to the top.
+		playTube('about', [{ src: '/marcruemekorf-portrait.jpg' }], { hold: 8, zoom: [0.85, 0.85], anchor: [1, 0], glitch: 0 });
+	}
+
+	// Weather ----------------------------------------------------------------------------------------
+
+	const weatherNow = must(page.querySelector<HTMLElement>('[data-weather="now"]'), '[data-weather="now"]');
+
+	// Fills in the answer and hands back the webcam shots for the feed. Never fails: when the weather
+	// can't be had, the answer says so.
+	async function lookOutside(): Promise<Shot[]> {
+		try {
+			// Loaded only now, like the game.
+			const { weather } = await import('./weather/conditions');
+			const now = await weather();
+			weatherNow.textContent = `${now.temperature}° en ${now.label} in ${now.place}.`;
+			return now.shots;
+		} catch (error) {
+			console.info(`[weather] Can't look outside (${(error as Error).message}).`);
+			weatherNow.textContent = 'Ik kan nu even niet naar buiten kijken.';
+			return [];
+		}
+	}
+
+	// Playing ----------------------------------------------------------------------------------------
+
+	const hud = must(page.querySelector<HTMLElement>('.hud'), '.hud');
+	const hudScore = must(hud.querySelector<HTMLElement>('.hud-score'), '.hud-score');
+	const hudMsg = must(hud.querySelector<HTMLElement>('.hud-msg'), '.hud-msg');
+	let game: Asteroids | undefined;
+	let msgTimer = 0;
+	// Where the pointer last was, so the ship starts there instead of flying in from a corner.
+	let pointerAt = { x: innerWidth / 2, y: innerHeight * 0.75 };
+	addEventListener('pointermove', (e) => (pointerAt = { x: e.clientX, y: e.clientY }));
+
+	// The bar's outline lights up where the pointer is.
+	form.addEventListener('pointermove', (e) => {
+		const r = form.getBoundingClientRect();
+		form.style.setProperty('--mx', `${e.clientX - r.left}px`);
+		form.style.setProperty('--my', `${e.clientY - r.top}px`);
+	});
+
+	// A line under the orb, fading out after a while unless it should stay.
+	function say(text: string, hold = 1800) {
+		clearTimeout(msgTimer);
+		hudMsg.textContent = text;
+		if (hold) msgTimer = window.setTimeout(() => (hudMsg.textContent = ''), hold);
+	}
+
+	function showScore(score: number, lives: number) {
+		hudScore.textContent = `${score}   ${'●'.repeat(lives)}${'○'.repeat(Math.max(0, 3 - lives))}`;
+	}
+
+	// The personal best lives in this browser only; without storage there is simply none.
+	function readBest() {
+		try {
+			return Number(localStorage.getItem('orb-best')) || 0;
+		} catch {
+			return 0;
+		}
+	}
+	function saveBest(score: number) {
+		try {
+			localStorage.setItem('orb-best', String(score));
+		} catch {}
+	}
+
+	async function startGame() {
+		if (game) return;
+		goHome();
+		input.blur();
+		page.classList.add('playing');
+		hud.hidden = false;
+		showScore(0, 3);
+		say('Verdedig me.', 2200);
+		// Loaded only now: nobody who doesn't play pays for it.
+		const { Asteroids } = await import('./games/asteroids');
+		let lives = 3;
+		let score = 0;
+		game = new Asteroids(must(page.querySelector<HTMLCanvasElement>('.game'), '.game'), {
+			orb: () => {
+				const r = orbButton.getBoundingClientRect();
+				return { x: r.left + r.width / 2, y: r.top + r.height / 2, radius: r.width / 2 };
+			},
+			onScore: (s) => {
+				score = s;
+				showScore(score, lives);
+			},
+			onHit: (left) => {
+				lives = left;
+				showScore(score, lives);
+				if (left > 0) {
+					playSurge(flash);
+					playSpin();
+				}
+			},
+			onWave: (wave) => wave > 1 && say(`Golf ${wave}`),
+			onEnd: (final) => {
+				const best = readBest();
+				if (final > best) saveBest(final);
+				playSurge(dim);
+				say(final > best && best > 0 ? `Nieuw record: ${final}` : `Game over. ${final} punten, record ${Math.max(best, final)}.`, 0);
+				// Hold the result a moment while the orb relights, then hand the page back.
+				window.setTimeout(() => {
+					page.classList.remove('playing');
+					hud.hidden = true;
+					say('', 0);
+					game = undefined;
+				}, 3400);
+			},
+		});
+		game.start(pointerAt);
+	}
+
+	addEventListener('keydown', (e) => {
+		if (e.key === 'Escape') game?.quit();
+	});
+
+	mountShaders();
+	// Opened on an answer's own page, the orb speaks it as the rows rise.
+	const opened = [...answers].find((answer) => !answer.hidden)?.dataset.answer;
+	if (opened && !calm) speak(opened);
+	if (!calm) {
+		followPointer();
+		wakeOnTyping();
+		moods();
+		rotateHints();
+	}
+</script>

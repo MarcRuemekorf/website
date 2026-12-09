@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+	<title>Marc Ruemekorf</title>
+	<defs>
+		<!-- The glow past the rim. -->
+		<radialGradient id="halo">
+			<stop offset="0.62" stop-color="#fff" stop-opacity="0.55" />
+			<stop offset="0.8" stop-color="#fff" stop-opacity="0.12" />
+			<stop offset="1" stop-color="#fff" stop-opacity="0" />
+		</radialGradient>
+		<!-- The rim, brightest at the top left like the orb's off-centre light. -->
+		<linearGradient id="rim" x1="0.15" y1="0.1" x2="0.85" y2="0.9">
+			<stop offset="0" stop-color="#fff" />
+			<stop offset="1" stop-color="#c9c9d2" />
+		</linearGradient>
+		<!-- The orb's blue and pink auras, just showing past the rim. -->
+		<radialGradient id="blue" cx="0.27" cy="0.75" r="0.26">
+			<stop offset="0" stop-color="rgb(59, 157, 255)" stop-opacity="0.45" />
+			<stop offset="1" stop-color="rgb(59, 157, 255)" stop-opacity="0" />
+		</radialGradient>
+		<radialGradient id="pink" cx="0.75" cy="0.26" r="0.24">
+			<stop offset="0" stop-color="rgb(255, 90, 200)" stop-opacity="0.4" />
+			<stop offset="1" stop-color="rgb(255, 90, 200)" stop-opacity="0" />
+		</radialGradient>
+	</defs>
+	<!-- A dark tile, so the ring shows on light tab bars too. -->
+	<rect width="64" height="64" rx="14" fill="#0b0b0c" />
+	<rect width="64" height="64" rx="14" fill="url(#blue)" />
+	<rect width="64" height="64" rx="14" fill="url(#pink)" />
+	<circle cx="32" cy="32" r="29" fill="url(#halo)" />
+	<circle cx="32" cy="32" r="18" fill="#000" />
+	<circle cx="32" cy="32" r="18" fill="none" stroke="url(#rim)" stroke-width="4.5" />
+</svg>

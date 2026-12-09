@@ -1,0 +1,42 @@
+---
+import { Font } from 'astro:assets';
+
+// The head every page shares, with its own title, description and canonical URL. Pages bring their
+// own look: the orb pages through AskOrb, text pages through Page.
+interface Props {
+	title: string;
+	description?: string;
+}
+
+const { title, description } = Astro.props;
+// Without a trailing slash, as the pages link to each other.
+const canonical = new URL(Astro.url.pathname.replace(/(.)\/$/, '$1'), Astro.site);
+---
+
+<html lang="nl">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="icon" href="/favicon.ico" sizes="32x32" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<meta name="generator" content={Astro.generator} />
+		{description && <meta name="description" content={description} />}
+		<link rel="canonical" href={canonical} />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content={title} />
+		{description && <meta property="og:description" content={description} />}
+		<meta property="og:url" content={canonical} />
+		<Font cssVariable="--font-sora" preload={[{ weight: 400 }]} />
+		<title>{title}</title>
+	</head>
+	<body>
+		<slot />
+	</body>
+</html>
+
+<style is:global>
+	body {
+		margin: 0;
+	}
+</style>
