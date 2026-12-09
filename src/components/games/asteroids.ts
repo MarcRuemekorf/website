@@ -6,6 +6,8 @@
 // sparks in the orb's aura colours. The page decides what the orb does; it hears about it through
 // the callbacks.
 
+import { must } from '../must';
+
 export interface Orb {
 	x: number;
 	y: number;
@@ -77,7 +79,7 @@ export class Asteroids {
 		private canvas: HTMLCanvasElement,
 		private cb: Callbacks,
 	) {
-		this.ctx = canvas.getContext('2d')!;
+		this.ctx = must(canvas.getContext('2d'), '2D canvas context');
 	}
 
 	start(at: Vec) {
@@ -87,7 +89,13 @@ export class Asteroids {
 		const signal = this.abort.signal;
 		addEventListener('resize', () => this.resize(), { signal });
 		addEventListener('pointermove', (e) => (this.pointer = { x: e.clientX, y: e.clientY }), { signal });
-		addEventListener('pointerdown', (e) => e.button === 0 && (this.firing = true), { signal });
+		addEventListener(
+			'pointerdown',
+			(e) => {
+				if (e.button === 0) this.firing = true;
+			},
+			{ signal },
+		);
 		addEventListener('pointerup', () => (this.firing = false), { signal });
 		addEventListener('blur', () => (this.firing = false), { signal });
 		// Space fires too; it would otherwise scroll or press a focused button.
@@ -100,7 +108,13 @@ export class Asteroids {
 			},
 			{ signal },
 		);
-		addEventListener('keyup', (e) => e.code === 'Space' && (this.firing = false), { signal });
+		addEventListener(
+			'keyup',
+			(e) => {
+				if (e.code === 'Space') this.firing = false;
+			},
+			{ signal },
+		);
 		const orb = this.cb.orb();
 		this.ship.angle = Math.atan2(at.y - orb.y, at.x - orb.x);
 		this.ship.reach = orb.radius + TETHER.min;
@@ -145,7 +159,8 @@ export class Asteroids {
 
 	private update(dt: number) {
 		const orb = this.cb.orb();
-		this.sparks = this.sparks.filter((s) => (s.life -= dt) > 0);
+		for (const s of this.sparks) s.life -= dt;
+		this.sparks = this.sparks.filter((s) => s.life > 0);
 		for (const s of this.sparks) {
 			s.x += s.vx * dt;
 			s.y += s.vy * dt;
@@ -164,7 +179,8 @@ export class Asteroids {
 			this.pull(s, orb, SHOT_PULL, dt);
 			s.x += s.vx * dt;
 			s.y += s.vy * dt;
-			return (s.life -= dt) > 0 && s.x > -20 && s.x < this.w + 20 && s.y > -20 && s.y < this.h + 20;
+			s.life -= dt;
+			return s.life > 0 && s.x > -20 && s.x < this.w + 20 && s.y > -20 && s.y < this.h + 20;
 		});
 
 		for (const rock of [...this.rocks]) {
@@ -231,17 +247,22 @@ export class Asteroids {
 	// starts once the sky is clear.
 	private updateWaves(dt: number) {
 		if (this.toSpawn > 0) {
-			if ((this.spawnIn -= dt) <= 0) {
+			this.spawnIn -= dt;
+			if (this.spawnIn <= 0) {
 				this.spawn();
 				this.toSpawn -= 1;
 				this.spawnIn = Math.max(0.6, 1.8 - this.wave * 0.12) * (0.7 + Math.random() * 0.6);
 			}
-		} else if (this.rocks.length === 0 && (this.waveIn -= dt) <= 0) {
-			this.wave += 1;
-			this.toSpawn = 2 + this.wave;
-			this.spawnIn = 0.4;
-			this.waveIn = 1.6;
-			this.cb.onWave(this.wave);
+		} else if (this.rocks.length === 0) {
+			// The next wave comes a moment after the last rock is gone.
+			this.waveIn -= dt;
+			if (this.waveIn <= 0) {
+				this.wave += 1;
+				this.toSpawn = 2 + this.wave;
+				this.spawnIn = 0.4;
+				this.waveIn = 1.6;
+				this.cb.onWave(this.wave);
+			}
 		}
 	}
 

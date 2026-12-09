@@ -139,18 +139,19 @@ export const thinking = {
 type Peak = { thickness: number; softness: number; intensity: number; size?: number };
 function surge(duration: number, peak: number, top: Peak) {
 	const rest: Required<Peak> = { thickness: 0.045, softness: 0.085, intensity: 10, size: 5 };
-	const props = (['thickness', 'softness', 'intensity', 'size'] as const).filter((prop) => top[prop] !== undefined);
+	const props = ['thickness', 'softness', 'intensity', 'size'] as const;
 	return {
 		duration,
-		tracks: props.map((prop) => ({
-			codeId: prop === 'intensity' || prop === 'size' ? BLOOM : EDGE,
-			prop,
-			keyframes: [
+		tracks: props.flatMap((prop) => {
+			const value = top[prop];
+			if (value === undefined) return [];
+			const keyframes = [
 				{ time: 0, value: rest[prop] },
-				{ time: peak, value: top[prop]!, cubicBezier: SURGE },
+				{ time: peak, value, cubicBezier: SURGE },
 				{ time: duration, value: rest[prop], cubicBezier: SETTLE },
-			],
-		})) satisfies Track<number>[],
+			];
+			return [{ codeId: prop === 'intensity' || prop === 'size' ? BLOOM : EDGE, prop, keyframes }];
+		}) satisfies Track<number>[],
 	};
 }
 

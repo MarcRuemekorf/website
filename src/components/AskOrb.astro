@@ -171,7 +171,7 @@ const roles = [
 
 		<!-- Filled in when asked, from live data. -->
 		<section data-answer="weather" hidden>
-			<h2 class="row" data-weather="now"></h2>
+			<h2 class="row" data-weather="now">Ik kan nu even niet naar buiten kijken.</h2>
 		</section>
 
 		<section data-answer="other" hidden>
@@ -223,6 +223,10 @@ const roles = [
 		color: var(--fg);
 		text-decoration-thickness: 1.5px;
 		text-underline-offset: 0.18em;
+	}
+	h2 a {
+		text-decoration-thickness: 2px;
+		text-underline-offset: 0.14em;
 	}
 	a:hover {
 		color: #fff;
@@ -414,6 +418,11 @@ const roles = [
 			0 0 7px 3px rgba(255, 255, 255, 0.6),
 			-3px -4px 17px 2px rgba(255, 255, 255, 0.3),
 			0 0 35px 5px rgba(255, 255, 255, 0.12);
+		/* Every animation list on the orb starts with `wake`: it lights up as the page opens, whichever
+		   orb is showing (see @keyframes wake). Listed in each, this base one included, so it is never
+		   missing while the lists switch over (shader up, a question asked, back home): an animation
+		   that drops out of the list and comes back would play again. */
+		animation: wake 1.6s ease-out 0.2s backwards;
 	}
 	/* A faint pool of light on the page around the orb, breathing with it (--breath, 0–1, set by the
 	   pulse) and rising with its glow (--wake). Behind the orb and clear of its disc, so only the
@@ -442,6 +451,14 @@ const roles = [
 		outline: 3px solid #fff;
 		outline-offset: 4px;
 	}
+	.ans .orbw {
+		left: var(--ans-x);
+		top: var(--ans-y);
+		transform: scale(var(--ans-scale));
+	}
+	.playing .orbw {
+		pointer-events: none;
+	}
 	/* The sphere fills the middle 60% of its canvas; the rest is room for the bloom. */
 	.orb {
 		position: absolute;
@@ -454,13 +471,6 @@ const roles = [
 	}
 	.live .orb {
 		opacity: 1;
-	}
-	/* Every animation list on the orb starts with `wake`: it lights up as the page opens, whichever
-	   orb is showing (see @keyframes wake). Listed in each, this base one included, so it is never
-	   missing while the lists switch over (shader up, a question asked, back home): an animation
-	   that drops out of the list and comes back would play again. */
-	.orbw {
-		animation: wake 1.6s ease-out 0.2s backwards;
 	}
 	.home .orbw {
 		animation:
@@ -523,11 +533,6 @@ const roles = [
 			aura-turn 43s ease-in-out -20s infinite reverse,
 			aura-peek 31s ease-in-out -4s infinite;
 	}
-	.ans .orbw {
-		left: var(--ans-x);
-		top: var(--ans-y);
-		transform: scale(var(--ans-scale));
-	}
 
 	.intro {
 		position: absolute;
@@ -559,53 +564,6 @@ const roles = [
 		opacity: 0;
 		translate: 0 10px;
 		pointer-events: none;
-	}
-
-	/* The game: its canvas over everything, letting every click through to the page, which fires.
-	   While it runs the intro and the ask bar step aside and the ship takes the cursor's place. */
-	.game {
-		position: fixed;
-		inset: 0;
-		z-index: 4;
-		width: 100%;
-		height: 100%;
-		pointer-events: none;
-	}
-	.playing {
-		cursor: none;
-		user-select: none;
-	}
-	.playing .intro,
-	.playing .ask {
-		opacity: 0;
-		pointer-events: none;
-	}
-	.playing .orbw {
-		pointer-events: none;
-	}
-	.hud p {
-		position: absolute;
-		z-index: 5;
-		left: 20px;
-		right: 20px;
-		margin: 0;
-		text-align: center;
-		pointer-events: none;
-	}
-	.hud-score {
-		top: 24px;
-		font-size: 15px;
-		color: var(--muted);
-		font-variant-numeric: tabular-nums;
-	}
-	.hud-msg {
-		top: calc(var(--oy) + var(--orb) / 2 + var(--below));
-		font-size: 15px;
-		color: var(--fg);
-		transition: opacity 0.4s;
-	}
-	.hud-msg:empty {
-		opacity: 0;
 	}
 
 	.ask {
@@ -702,10 +660,6 @@ const roles = [
 			transform 0.15s,
 			color 0.2s;
 	}
-	/* Just a dim arrow while the field is empty; it lights up once there is something to send. */
-	.field:placeholder-shown ~ .send {
-		color: #6f6f76;
-	}
 	.send:hover {
 		transform: scale(1.08);
 	}
@@ -747,6 +701,54 @@ const roles = [
 		outline: 3px solid #fff;
 		outline-offset: 2px;
 		border-radius: 999px;
+	}
+	/* Just a dim arrow while the field is empty; it lights up once there is something to send. */
+	.field:placeholder-shown ~ .send {
+		color: #6f6f76;
+	}
+
+	/* The game: its canvas over everything, letting every click through to the page, which fires.
+	   While it runs the intro and the ask bar step aside and the ship takes the cursor's place. */
+	.game {
+		position: fixed;
+		inset: 0;
+		z-index: 4;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+	}
+	.playing {
+		cursor: none;
+		user-select: none;
+	}
+	.playing .intro,
+	.playing .ask {
+		opacity: 0;
+		pointer-events: none;
+	}
+	.hud p {
+		position: absolute;
+		z-index: 5;
+		left: 20px;
+		right: 20px;
+		margin: 0;
+		text-align: center;
+		pointer-events: none;
+	}
+	.hud-score {
+		top: 24px;
+		font-size: 15px;
+		color: var(--muted);
+		font-variant-numeric: tabular-nums;
+	}
+	.hud-msg {
+		top: calc(var(--oy) + var(--orb) / 2 + var(--below));
+		font-size: 15px;
+		color: var(--fg);
+		transition: opacity 0.4s;
+	}
+	.hud-msg:empty {
+		opacity: 0;
 	}
 
 	.stage {
@@ -814,10 +816,6 @@ const roles = [
 	}
 	h2.wide {
 		max-width: none;
-	}
-	h2 a {
-		text-decoration-thickness: 2px;
-		text-underline-offset: 0.14em;
 	}
 	/* Each row is its own grid, so every column gets a fixed share: with an `auto` last column, rows
 	   with longer dates or more tags would push their middle column out of line with the rest. */
@@ -1123,7 +1121,9 @@ const roles = [
 		*,
 		*::before,
 		*::after {
+			/* biome-ignore lint/complexity/noImportantStyles: the reset has to beat every animation, whatever its specificity. */
 			animation: none !important;
+			/* biome-ignore lint/complexity/noImportantStyles: the reset has to beat every transition, whatever its specificity. */
 			transition: none !important;
 		}
 	}
@@ -1133,17 +1133,18 @@ const roles = [
 	import { type AnimationPlaybackControls, animate } from 'motion';
 	import type { ShaderInstance } from 'shaders/js';
 	import type { Asteroids } from './games/asteroids';
+	import { must } from './must';
 	import { background } from './shaders/background';
 	import { auras, burst, dim, drift, flash, flicker, greet, mood, orb, orbOptions, press, pulse, speech, spin, type Track, thinking, typing } from './shaders/orb';
 	import type { Frame, Tube, TubeOptions } from './tube/tube';
 	import type { Shot } from './weather/conditions';
 
-	const page = document.querySelector<HTMLElement>('.pg')!;
-	const orbButton = page.querySelector<HTMLButtonElement>('.orbw')!;
-	const form = page.querySelector<HTMLFormElement>('.bar')!;
-	const input = form.querySelector<HTMLInputElement>('input')!;
-	const asked = page.querySelector<HTMLElement>('.asked')!;
-	const thinkingLabel = page.querySelector<HTMLElement>('.thinking')!;
+	const page = must(document.querySelector<HTMLElement>('.pg'), '.pg');
+	const orbButton = must(page.querySelector<HTMLButtonElement>('.orbw'), '.orbw');
+	const form = must(page.querySelector<HTMLFormElement>('.bar'), '.bar');
+	const input = must(form.querySelector<HTMLInputElement>('input'), 'input');
+	const asked = must(page.querySelector<HTMLElement>('.asked'), '.asked');
+	const thinkingLabel = must(page.querySelector<HTMLElement>('.thinking'), '.thinking');
 	const answers = page.querySelectorAll<HTMLElement>('[data-answer]');
 	const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -1165,10 +1166,10 @@ const roles = [
 		}
 		// The engine is ~0.8 MB gzipped: fetch it after the page works, and only where it can run.
 		const { createShader } = await import('shaders/js');
-		const backgroundCanvas = page.querySelector<HTMLCanvasElement>('.background')!;
+		const backgroundCanvas = must(page.querySelector<HTMLCanvasElement>('.background'), '.background');
 		// The engine sizes its canvas from the box on screen, scale included, so on an answer's own page
 		// it would take the small corner orb's size for good. Give it the unscaled size up front.
-		const orbCanvas = page.querySelector<HTMLCanvasElement>('.orb')!;
+		const orbCanvas = must(page.querySelector<HTMLCanvasElement>('.orb'), '.orb');
 		const orbSize = [orbCanvas.offsetWidth, orbCanvas.offsetHeight] as const;
 		orbCanvas.style.width = `${orbSize[0]}px`;
 		orbCanvas.style.height = `${orbSize[1]}px`;
@@ -1238,7 +1239,15 @@ const roles = [
 		for (const track of drift.tracks) {
 			const rotate = setter(shader, track);
 			turn = (degrees) => rotate(drifted + degrees);
-			play(track, drift.duration, (angle) => rotate((drifted = angle) + spun), Infinity);
+			play(
+				track,
+				drift.duration,
+				(angle) => {
+					drifted = angle;
+					rotate(angle + spun);
+				},
+				Infinity,
+			);
 		}
 		wanderAuras(shader);
 	}
@@ -1275,7 +1284,10 @@ const roles = [
 		animate(spun, spun + degrees, {
 			duration,
 			ease: spin.ease,
-			onUpdate: (degrees) => turn((spun = degrees)),
+			onUpdate: (degrees) => {
+				spun = degrees;
+				turn(degrees);
+			},
 		});
 	}
 
@@ -1296,7 +1308,7 @@ const roles = [
 		flashEdge(surge);
 		if (!orbShader) return;
 		const shader = orbShader;
-		pulseRun.forEach((run) => run.pause());
+		for (const run of pulseRun) run.pause();
 		surgeRun = surge.tracks.map((track) => play(track, surge.duration, setter(shader, track)));
 		surgeTracks = surge.tracks;
 		const run = surgeRun;
@@ -1310,7 +1322,7 @@ const roles = [
 
 	function stopSurge() {
 		if (!surgeRun.length) return;
-		surgeRun.forEach((run) => run.stop());
+		for (const run of surgeRun) run.stop();
 		surgeRun = [];
 		// Stopped early: put the edge and bloom back at rest, then breathe on.
 		if (orbShader) {
@@ -1397,7 +1409,7 @@ const roles = [
 				thin(mood.thin, 4);
 			}
 			const speed = dozing ? mood.slow : 1 + (mood.fast - 1) * activity;
-			pulseRun.forEach((run) => (run.speed = speed));
+			for (const run of pulseRun) run.speed = speed;
 		}, 250);
 	}
 
@@ -1460,7 +1472,7 @@ const roles = [
 	}
 
 	function rotateHints() {
-		const lines: string[] = JSON.parse(input.dataset.hints!);
+		const lines: string[] = JSON.parse(must(input.dataset.hints, 'data-hints'));
 		let i = 0;
 		setInterval(() => {
 			if (input.value || document.hidden) return;
@@ -1519,8 +1531,8 @@ const roles = [
 
 	function show(topic: string | null) {
 		// Unhiding restarts each row's rise animation.
-		answers.forEach((answer) => (answer.hidden = answer.dataset.answer !== topic));
-		tubes.forEach((tube, owner) => owner !== topic && tube.hide());
+		for (const answer of answers) answer.hidden = answer.dataset.answer !== topic;
+		for (const [owner, tube] of tubes) if (owner !== topic) tube.hide();
 		speaking.forEach(clearTimeout);
 		speaking = [];
 	}
@@ -1546,7 +1558,7 @@ const roles = [
 
 	// The answers that are pages have their own address and title, kept in step with what is on
 	// screen; anything else is asked on the homepage's. Back and forward ask again (see popstate).
-	const pages = new Map([...page.querySelectorAll<HTMLAnchorElement>('.sg')].map((link) => [link.dataset.topic!, link]));
+	const pages = new Map([...page.querySelectorAll<HTMLAnchorElement>('.sg')].map((link) => [must(link.dataset.topic, 'data-topic'), link]));
 	function address(topic: string | null, push: boolean) {
 		const link = topic ? pages.get(topic) : undefined;
 		document.title = link ? `${link.textContent} · Marc Ruemekorf` : 'Marc Ruemekorf';
@@ -1613,13 +1625,13 @@ const roles = [
 			// A new tab or window still gets the page itself.
 			if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 			e.preventDefault();
-			ask(link.dataset.question!, link.dataset.topic);
+			ask(must(link.dataset.question, 'data-question'), link.dataset.topic);
 		});
 	});
 	addEventListener('popstate', () => {
 		if (game) return;
 		const link = pages.get(location.pathname.replace(/^\/|\/$/g, ''));
-		if (link) ask(link.dataset.question!, link.dataset.topic, false);
+		if (link) ask(must(link.dataset.question, 'data-question'), link.dataset.topic, false);
 		else goHome(false);
 	});
 	// Holding the orb down charges it; the click that follows bursts with what was charged, or is a
@@ -1666,14 +1678,16 @@ const roles = [
 		const { Tube } = await import('./tube/tube');
 		let tube = tubes.get(topic);
 		try {
-			tube ??= new Tube(page.querySelector<HTMLCanvasElement>(`[data-tube="${topic}"]`)!, { still: calm, ...options });
+			const screen = `[data-tube="${topic}"]`;
+			tube ??= new Tube(must(page.querySelector<HTMLCanvasElement>(screen), screen), { still: calm, ...options });
 		} catch (error) {
 			console.info(`[tube] No screen (${(error as Error).message}).`);
 			return;
 		}
 		tubes.set(topic, tube);
 		// Asked something else while the tube loaded.
-		if (page.querySelector<HTMLElement>(`[data-answer="${topic}"]`)!.hidden) return;
+		const answer = `[data-answer="${topic}"]`;
+		if (must(page.querySelector<HTMLElement>(answer), answer).hidden) return;
 		tube.show(frames);
 	}
 
@@ -1688,7 +1702,7 @@ const roles = [
 
 	// Weather ----------------------------------------------------------------------------------------
 
-	const weatherNow = page.querySelector<HTMLElement>('[data-weather="now"]')!;
+	const weatherNow = must(page.querySelector<HTMLElement>('[data-weather="now"]'), '[data-weather="now"]');
 
 	// Fills in the answer and hands back the webcam shots for the feed. Never fails: when the weather
 	// can't be had, the answer says so.
@@ -1708,9 +1722,9 @@ const roles = [
 
 	// Playing ----------------------------------------------------------------------------------------
 
-	const hud = page.querySelector<HTMLElement>('.hud')!;
-	const hudScore = hud.querySelector<HTMLElement>('.hud-score')!;
-	const hudMsg = hud.querySelector<HTMLElement>('.hud-msg')!;
+	const hud = must(page.querySelector<HTMLElement>('.hud'), '.hud');
+	const hudScore = must(hud.querySelector<HTMLElement>('.hud-score'), '.hud-score');
+	const hudMsg = must(hud.querySelector<HTMLElement>('.hud-msg'), '.hud-msg');
 	let game: Asteroids | undefined;
 	let msgTimer = 0;
 	// Where the pointer last was, so the ship starts there instead of flying in from a corner.
@@ -1761,14 +1775,18 @@ const roles = [
 		const { Asteroids } = await import('./games/asteroids');
 		let lives = 3;
 		let score = 0;
-		game = new Asteroids(page.querySelector<HTMLCanvasElement>('.game')!, {
+		game = new Asteroids(must(page.querySelector<HTMLCanvasElement>('.game'), '.game'), {
 			orb: () => {
 				const r = orbButton.getBoundingClientRect();
 				return { x: r.left + r.width / 2, y: r.top + r.height / 2, radius: r.width / 2 };
 			},
-			onScore: (s) => showScore((score = s), lives),
+			onScore: (s) => {
+				score = s;
+				showScore(score, lives);
+			},
 			onHit: (left) => {
-				showScore(score, (lives = left));
+				lives = left;
+				showScore(score, lives);
 				if (left > 0) {
 					playSurge(flash);
 					playSpin();

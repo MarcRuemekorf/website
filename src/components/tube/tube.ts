@@ -2,6 +2,7 @@
 // through snow and a slipping vertical hold to the next (or, with one frame, back to itself).
 // The weather feed and the portrait both play on it. WebGL2, since the frames are textures;
 // without it there is just no screen. With reduced motion it shows one still fragment and never cuts.
+import { must } from '../must';
 import FRAG from './tube.frag?raw';
 
 const VERT = `#version 300 es
@@ -38,7 +39,7 @@ interface Take {
 }
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string) {
-	const shader = gl.createShader(type)!;
+	const shader = must(gl.createShader(type), 'WebGL shader');
 	gl.shaderSource(shader, source);
 	gl.compileShader(shader);
 	if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
@@ -83,7 +84,7 @@ export class Tube {
 		const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false });
 		if (!gl) throw new Error('No WebGL2');
 		this.gl = gl;
-		const program = gl.createProgram()!;
+		const program = must(gl.createProgram(), 'WebGL program');
 		gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERT));
 		gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAG));
 		gl.linkProgram(program);
@@ -127,7 +128,7 @@ export class Tube {
 		clearTimeout(this.fadeTimer);
 		const stop = () => {
 			cancelAnimationFrame(this.frameId);
-			this.frames.forEach((frame) => this.gl.deleteTexture(frame.texture));
+			for (const frame of this.frames) this.gl.deleteTexture(frame.texture);
 			this.frames = [];
 			this.take = undefined;
 			this.next = 0;
@@ -138,7 +139,7 @@ export class Tube {
 
 	private upload(image: HTMLImageElement) {
 		const gl = this.gl;
-		const texture = gl.createTexture()!;
+		const texture = must(gl.createTexture(), 'WebGL texture');
 		gl.bindTexture(gl.TEXTURE_2D, texture);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -202,7 +203,7 @@ export class Tube {
 			}
 		}
 
-		const take = this.take!;
+		const take = must(this.take, 'tube take');
 		const ratio = this.resize();
 		gl.bindTexture(gl.TEXTURE_2D, take.frame.texture);
 		gl.uniform1i(this.uniforms.u_frame, 0);

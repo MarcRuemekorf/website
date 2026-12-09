@@ -83,14 +83,14 @@ interface Webcam {
 	urls?: { detail?: string };
 }
 
-async function webcams(): Promise<Webcam[]> {
+async function webcams(key: string): Promise<Webcam[]> {
 	const pages = Array.from({ length: PAGES }, () => {
 		const params = new URLSearchParams({
 			limit: '50',
 			offset: String(Math.floor(Math.random() * 19) * 50),
 			include: 'location,images,urls',
 		});
-		return json<{ webcams: Webcam[] }>(`${WINDY}?${params}`, { headers: { 'x-windy-api-key': WINDY_KEY! } });
+		return json<{ webcams: Webcam[] }>(`${WINDY}?${params}`, { headers: { 'x-windy-api-key': key } });
 	});
 	const settled = await Promise.allSettled(pages);
 	return settled.flatMap((page) => (page.status === 'fulfilled' ? page.value.webcams : []));
@@ -100,11 +100,19 @@ async function webcams(): Promise<Webcam[]> {
 // shows little but black). Without a key, or when nothing matches, there are simply no shots.
 async function lookAlikes(home: Now): Promise<Shot[]> {
 	if (!WINDY_KEY) return [];
-	const cams = (await webcams()).filter(
-		(cam) => cam.status === 'active' && cam.location && cam.images?.current?.preview,
-	);
+	// Only live webcams that say where they are and have a picture to show.
+	const cams = (await webcams(WINDY_KEY)).flatMap((cam) => {
+		const src = cam.images?.current?.preview;
+		if (cam.status !== 'active' || !cam.location || !src) return [];
+		const shot = {
+			src,
+			place: cam.location.city || cam.title,
+			link: cam.urls?.detail ?? 'https://www.windy.com/webcams',
+		};
+		return [{ location: cam.location, shot }];
+	});
 	if (!cams.length) return [];
-	const weather = await now(cams.map((cam) => cam.location!));
+	const weather = await now(cams.map((cam) => cam.location));
 	const want = sky(home.weather_code);
 	const matches = cams.filter(
 		(_, i) => weather[i] && sky(weather[i].weather_code) === want && weather[i].is_day === home.is_day,
@@ -112,11 +120,7 @@ async function lookAlikes(home: Now): Promise<Shot[]> {
 	return matches
 		.sort(() => Math.random() - 0.5)
 		.slice(0, SHOTS)
-		.map((cam) => ({
-			src: cam.images!.current!.preview!,
-			place: cam.location!.city || cam.title,
-			link: cam.urls?.detail ?? 'https://www.windy.com/webcams',
-		}));
+		.map((cam) => cam.shot);
 }
 
 async function lookOutside(): Promise<Weather> {
