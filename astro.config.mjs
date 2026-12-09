@@ -1,10 +1,10 @@
 // @ts-check
-import { defineConfig } from 'astro/config';
 
 import mdx from '@astrojs/mdx';
+import { defineConfig } from 'astro/config';
 
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://marcruemekorf.nl',
-  integrations: [mdx()]
+	site: 'https://marcruemekorf.nl',
+	integrations: [mdx()],
 });

@@ -285,7 +285,13 @@ export class Asteroids {
 			const kick = 40 + Math.random() * 40;
 			const next = (rock.size + 1) as 1 | 2;
 			this.rocks.push(
-				this.rock(rock.x, rock.y, rock.vx * 1.15 + Math.cos(across) * kick * side, rock.vy * 1.15 + Math.sin(across) * kick * side, next),
+				this.rock(
+					rock.x,
+					rock.y,
+					rock.vx * 1.15 + Math.cos(across) * kick * side,
+					rock.vy * 1.15 + Math.sin(across) * kick * side,
+					next,
+				),
 			);
 		}
 	}

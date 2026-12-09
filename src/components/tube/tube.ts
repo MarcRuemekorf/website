@@ -41,7 +41,8 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string) {
 	const shader = gl.createShader(type)!;
 	gl.shaderSource(shader, source);
 	gl.compileShader(shader);
-	if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'Shader compile failed');
+	if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+		throw new Error(gl.getShaderInfoLog(shader) ?? 'Shader compile failed');
 	return shader;
 }
 
@@ -70,7 +71,10 @@ export class Tube {
 	private anchor?: [number, number];
 	private glitch: number;
 
-	constructor(private canvas: HTMLCanvasElement, options: TubeOptions) {
+	constructor(
+		private canvas: HTMLCanvasElement,
+		options: TubeOptions,
+	) {
 		this.glitch = options.glitch ?? 1;
 		this.still = options.still;
 		this.hold = options.hold ?? 5.5;
@@ -83,7 +87,8 @@ export class Tube {
 		gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERT));
 		gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAG));
 		gl.linkProgram(program);
-		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'Shader link failed');
+		if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+			throw new Error(gl.getProgramInfoLog(program) ?? 'Shader link failed');
 		gl.useProgram(program);
 		for (const name of ['u_frame', 'u_crop', 'u_resolution', 'u_pixelRatio', 'u_time', 'u_static', 'u_roll']) {
 			this.uniforms[name] = gl.getUniformLocation(program, name);

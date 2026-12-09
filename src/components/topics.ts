@@ -5,19 +5,22 @@ export const topics = [
 		topic: 'about',
 		label: 'Over mij',
 		question: 'Vertel eens wat over jezelf',
-		description: 'Marc Ruemekorf ontwerpt interfaces en bouwt ze daarna zelf: software developer en UI/UX designer bij Enrise, uit Weesp.',
+		description:
+			'Marc Ruemekorf ontwerpt interfaces en bouwt ze daarna zelf: software developer en UI/UX designer bij Enrise, uit Weesp.',
 	},
 	{
 		topic: 'work',
 		label: 'Werk',
 		question: 'Laat je werk eens zien',
-		description: 'Websites en platforms die Marc Ruemekorf heeft ontworpen en gebouwd, van Groenergras Hoveniers tot PayIBAN.',
+		description:
+			'Websites en platforms die Marc Ruemekorf heeft ontworpen en gebouwd, van Groenergras Hoveniers tot PayIBAN.',
 	},
 	{
 		topic: 'cv',
 		label: 'CV',
 		question: 'Wat is je achtergrond?',
-		description: 'Het cv van Marc Ruemekorf: Enrise, Digital Forge, Doen IT, Launchtin en jaren als freelance designer en front-end developer.',
+		description:
+			'Het cv van Marc Ruemekorf: Enrise, Digital Forge, Doen IT, Launchtin en jaren als freelance designer en front-end developer.',
 	},
 	{
 		topic: 'contact',

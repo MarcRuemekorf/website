@@ -100,11 +100,15 @@ async function webcams(): Promise<Webcam[]> {
 // shows little but black). Without a key, or when nothing matches, there are simply no shots.
 async function lookAlikes(home: Now): Promise<Shot[]> {
 	if (!WINDY_KEY) return [];
-	const cams = (await webcams()).filter((cam) => cam.status === 'active' && cam.location && cam.images?.current?.preview);
+	const cams = (await webcams()).filter(
+		(cam) => cam.status === 'active' && cam.location && cam.images?.current?.preview,
+	);
 	if (!cams.length) return [];
 	const weather = await now(cams.map((cam) => cam.location!));
 	const want = sky(home.weather_code);
-	const matches = cams.filter((_, i) => weather[i] && sky(weather[i].weather_code) === want && weather[i].is_day === home.is_day);
+	const matches = cams.filter(
+		(_, i) => weather[i] && sky(weather[i].weather_code) === want && weather[i].is_day === home.is_day,
+	);
 	return matches
 		.sort(() => Math.random() - 0.5)
 		.slice(0, SHOTS)

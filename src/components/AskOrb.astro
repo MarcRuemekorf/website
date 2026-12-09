@@ -1130,13 +1130,13 @@ const roles = [
 </style>
 
 <script>
-	import { animate, type AnimationPlaybackControls } from 'motion';
+	import { type AnimationPlaybackControls, animate } from 'motion';
 	import type { ShaderInstance } from 'shaders/js';
-	import { background } from './shaders/background';
-	import { auras, burst, dim, drift, flash, flicker, greet, mood, orb, orbOptions, press, pulse, speech, spin, thinking, typing, type Track } from './shaders/orb';
 	import type { Asteroids } from './games/asteroids';
-	import type { Shot } from './weather/conditions';
+	import { background } from './shaders/background';
+	import { auras, burst, dim, drift, flash, flicker, greet, mood, orb, orbOptions, press, pulse, speech, spin, type Track, thinking, typing } from './shaders/orb';
 	import type { Frame, Tube, TubeOptions } from './tube/tube';
+	import type { Shot } from './weather/conditions';
 
 	const page = document.querySelector<HTMLElement>('.pg')!;
 	const orbButton = page.querySelector<HTMLButtonElement>('.orbw')!;
