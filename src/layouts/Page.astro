@@ -1,6 +1,8 @@
 ---
 import Nav from '../components/Nav.astro';
+import Site from './Site.astro';
 
+// A page of text, like a blog post: the nav on top and a readable column, light or dark.
 interface Props {
 	title: string;
 	description?: string;
@@ -9,31 +11,14 @@ interface Props {
 const { title, description } = Astro.props;
 ---
 
-<html lang="nl">
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<meta name="generator" content={Astro.generator} />
-		{description && <meta name="description" content={description} />}
-		<title>{title}</title>
-	</head>
-	<body>
-		{/* A page can pass a full-width hero (which brings its own nav) instead of the default header. */}
-		{
-			Astro.slots.has('hero') ? (
-				<slot name="hero" />
-			) : (
-				<header>
-					<Nav />
-				</header>
-			)
-		}
-		<main>
-			<slot />
-		</main>
-	</body>
-</html>
+<Site title={title} description={description}>
+	<header>
+		<Nav />
+	</header>
+	<main>
+		<slot />
+	</main>
+</Site>
 
 <style is:global>
 	:root {
@@ -52,7 +37,6 @@ const { title, description } = Astro.props;
 		}
 	}
 	body {
-		margin: 0;
 		background: var(--bg);
 		color: var(--fg);
 		font: 1.0625rem/1.65 system-ui, sans-serif;

@@ -191,6 +191,16 @@ const roles = [
 	</main>
 </div>
 
+<style is:global>
+	/* Always dark: this is also the whole background where WebGPU is missing. */
+	html {
+		color-scheme: dark;
+	}
+	body {
+		background: #0b0b0c;
+	}
+</style>
+
 <style>
 	.pg {
 		--ease: cubic-bezier(0.7, 0, 0.2, 1);
@@ -209,7 +219,7 @@ const roles = [
 		min-height: 100vh;
 		overflow: hidden;
 		color: var(--fg);
-		font-family: Sora, system-ui, sans-serif;
+		font-family: var(--font-sora);
 	}
 	.sr {
 		position: absolute;
