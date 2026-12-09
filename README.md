@@ -1,43 +1,51 @@
-# Astro Starter Kit: Minimal
+# marcruemekorf website
+
+My personal site. The homepage is an orb you can ask questions: it answers about my work, shows the weather in Amersfoort next to live webcams that look the same, and turns into a game of Asteroids if you ask for one.
+
+## Stack
+
+- [Astro](https://astro.build) 7, built as a static site, with TypeScript in strict mode
+- Content collections with MDX for blog posts (`src/content/posts`)
+- WebGL2 fragment shaders written by hand, plus the [`shaders`](https://shaders.com) library for the orb and background
+- [Motion](https://motion.dev) for animation
+- [Biome](https://biomejs.dev) for linting and formatting
+- Hosted on Vercel
+
+## Getting started
+
+Requires Node 22 or later.
 
 ```sh
-npm create astro@latest -- --template minimal
+npm install
+cp .env.example .env   # optional: a Windy API key for webcams in the weather answer
+npm run dev
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+## Commands
 
-## 🚀 Project Structure
+| Command              | What it does                                        |
+| -------------------- | --------------------------------------------------- |
+| `npm run dev`        | Start the dev server at `localhost:4321`            |
+| `npm run dev:webgpu` | Open the dev server in Chromium with WebGPU enabled |
+| `npm run build`      | Build the site into `dist/`                         |
+| `npm run preview`    | Serve the build locally                             |
+| `npm run check`      | Type-check with `astro check`                       |
+| `npm run lint`       | Check linting and formatting with Biome             |
+| `npm run format`     | Apply Biome's formatting and safe fixes             |
 
-Inside of your Astro project, you'll see the following folders and files:
+## Structure
 
 ```text
-/
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
+src/
+├── components/
+│   ├── AskOrb.astro    the homepage: the orb, the questions and the answers
+│   ├── games/          Asteroids around the orb
+│   ├── shaders/        the orb, the background and the ShaderCanvas element
+│   ├── tube/           stills played on an old TV tube
+│   └── weather/        weather from Open-Meteo, webcams from Windy
+├── content/posts/      blog posts (MDX)
+├── layouts/
+│   ├── Site.astro      the document every page shares
+│   └── Page.astro      text pages: nav and a readable column
+└── pages/              home, an own page per answer (/about, /work, …) and the blog
 ```
-
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
-
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
-
-Any static assets, like images, can be placed in the `public/` directory.
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
